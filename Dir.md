@@ -108,3 +108,21 @@ bilibili-Cut/
 - 已有：构建/打包链路、外部程序下载与路径解析、子进程封装、类型化 IPC、TaskQueue、设置页验收界面。
 - 未有：工作区（project.json、目录结构、下载/断点恢复）、剪辑、翻译、字幕编辑、智能体、导出、投稿——对应方案 M1–M7。
 - 仓库已 `git init` 但**还没有任何提交**（所有文件均为 untracked）。
+
+## M3 翻译（新增）
+
+| 文件 | 功能 |
+| --- | --- |
+| `src/shared/subtitle.ts` | `Word`/`WordsFile`/`Cue`/`CuesFile`、设置与词表类型、`cueWarnings()`（超字数/超时长/过短/重叠/空译文） |
+| `src/main/subtitle/vtt.ts` | VTT → 逐词序列：去滚动重复、内联时间戳、`[Music]`/`>>`/实体处理；人工字幕按 cue 当词组 |
+| `src/main/subtitle/batch.ts` | 按 ~300 词分批（分界选句末/停顿）、对半拆、segments 覆盖校验、JSON 提取、由词编号生成 Cue |
+| `src/main/subtitle/prompt.ts` | 默认翻译 Prompt（LOL 术语）、断句限制、自定义 Prompt、按需带词表、前后各 50 词上下文 |
+| `src/main/subtitle/translate.ts` | 翻译任务：words.json → 并发翻译 → 校验重试 2 次 → 仍失败对半拆 → current.json；进度存 `subtitles/translate.state.json` 可续跑 |
+| `src/main/llm/client.ts` | OpenAI 兼容模型（Vercel AI SDK v7）、测试连接 + 工具调用检测、错误归类 |
+| `src/main/settings.ts` | `userData/settings.json`（API Key 用 safeStorage 加密）、`userData/glossary.json` |
+| `src/main/csv.ts` | 词表 CSV 导入导出 |
+| `src/main/ipc-translate.ts` | 设置 / 词表 / 翻译的 IPC |
+| `src/renderer/src/components/settings/*` | 设置页：大模型、翻译、全局词表三张卡片 |
+| `src/renderer/src/components/translate/TranslatePanel.tsx` | ③ 翻译步骤内容区，只依赖 `workspaceDir` |
+| `src/renderer/src/pages/TranslateDebugPage.tsx` | 临时入口（选文件夹），M1 合并后删除 |
+| `vitest.config.mts`、`*.test.ts` | `npm test`：VTT 解析、分批校验、CSV、翻译任务集成测试（假模型） |

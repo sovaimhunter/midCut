@@ -3,6 +3,15 @@
  * 这里只放类型和常量，不能引用 Node 或 DOM 的 API。
  */
 
+import type {
+  AppSettings,
+  AppSettingsPatch,
+  Cue,
+  GlossaryEntry,
+  LlmTestResult,
+  TranslateOverview
+} from './subtitle'
+
 // ---------- 外部程序 ----------
 
 export const TOOL_NAMES = ['yt-dlp', 'ffmpeg', 'ffprobe', 'biliup'] as const
@@ -73,6 +82,30 @@ export interface BiliCutApi {
     /** 订阅任务变化，返回取消订阅函数 */
     onUpdate(listener: (task: TaskInfo) => void): () => void
   }
+  settings: {
+    get(): Promise<AppSettings>
+    update(patch: AppSettingsPatch): Promise<AppSettings>
+    /** 测试 LLM 连接，同时检查是否支持工具调用 */
+    testLlm(): Promise<LlmTestResult>
+  }
+  glossary: {
+    get(): Promise<GlossaryEntry[]>
+    set(entries: GlossaryEntry[]): Promise<GlossaryEntry[]>
+    /** 弹出文件选择框读 CSV；用户取消时返回 null */
+    importCsv(): Promise<GlossaryEntry[] | null>
+    /** 弹出保存框写 CSV；返回保存路径，取消时返回 null */
+    exportCsv(entries: GlossaryEntry[]): Promise<string | null>
+  }
+  translate: {
+    overview(workspaceDir: string): Promise<TranslateOverview>
+    /** 开始或继续翻译（已完成的批次会跳过），返回任务 id */
+    start(workspaceDir: string): Promise<string>
+    /** 清掉翻译进度，下次从头翻 */
+    reset(workspaceDir: string): Promise<void>
+    getCues(workspaceDir: string): Promise<Cue[] | null>
+    /** 开发用：选一个工作区文件夹（M1 合并后由工作区页面直接传入） */
+    pickWorkspaceDir(): Promise<string | null>
+  }
 }
 
 /** IPC 通道名，集中定义防止拼错 */
@@ -82,5 +115,17 @@ export const IPC = {
   showInFolder: 'system:showInFolder',
   listTasks: 'tasks:list',
   cancelTask: 'tasks:cancel',
-  taskUpdate: 'tasks:update'
+  taskUpdate: 'tasks:update',
+  getSettings: 'settings:get',
+  updateSettings: 'settings:update',
+  testLlm: 'settings:testLlm',
+  getGlossary: 'glossary:get',
+  setGlossary: 'glossary:set',
+  importGlossaryCsv: 'glossary:importCsv',
+  exportGlossaryCsv: 'glossary:exportCsv',
+  translateOverview: 'translate:overview',
+  translateStart: 'translate:start',
+  translateReset: 'translate:reset',
+  translateGetCues: 'translate:getCues',
+  pickWorkspaceDir: 'translate:pickWorkspaceDir'
 } as const

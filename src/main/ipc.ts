@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain, shell } from 'electron'
 import { IPC } from '@shared/types'
 import { checkTools, encodeSelfTest } from './system'
 import { taskQueue } from './tasks'
+import { registerTranslateIpc } from './ipc-translate'
 
 export function registerIpc(): void {
   ipcMain.handle(IPC.checkTools, () => checkTools())
@@ -16,6 +17,8 @@ export function registerIpc(): void {
 
   ipcMain.handle(IPC.listTasks, () => taskQueue.list())
   ipcMain.handle(IPC.cancelTask, (_e, id: string) => taskQueue.cancel(id))
+
+  registerTranslateIpc()
 
   // 任务变化广播给所有窗口
   taskQueue.on('update', (task) => {

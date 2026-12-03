@@ -18,6 +18,9 @@ import {
   CardTitle
 } from '@renderer/components/ui/card'
 import { useTasks } from '@renderer/stores/tasks'
+import { GlossaryCard } from '@renderer/components/settings/GlossaryCard'
+import { LlmCard } from '@renderer/components/settings/LlmCard'
+import { TranslateSettingsCard } from '@renderer/components/settings/TranslateSettingsCard'
 
 const CAPABILITY_LABELS: Record<keyof FfmpegCapabilities, string> = {
   libass: '字幕烧录（libass）',
@@ -163,6 +166,9 @@ export function SettingsPage(): React.JSX.Element {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
       <h1 className="text-xl font-semibold">设置</h1>
+      <LlmCard />
+      <TranslateSettingsCard />
+      <GlossaryCard />
       <ToolsCard />
       <SelfTestCard />
     </div>

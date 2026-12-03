@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
-import { LayoutGrid, Settings } from 'lucide-react'
+import { Languages, LayoutGrid, Settings } from 'lucide-react'
 import { cn } from '@renderer/lib/utils'
+import { useSettings } from '@renderer/stores/settings'
 import { initTaskSync } from '@renderer/stores/tasks'
 import { SettingsPage } from '@renderer/pages/SettingsPage'
+import { TranslateDebugPage } from '@renderer/pages/TranslateDebugPage'
 import { WorkspacesPage } from '@renderer/pages/WorkspacesPage'
 
-type Page = 'workspaces' | 'settings'
+type Page = 'workspaces' | 'translate' | 'settings'
 
 const NAV: { id: Page; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'workspaces', label: '工作区', icon: LayoutGrid },
+  // 临时入口，M1 合并后移进工作区步骤
+  { id: 'translate', label: '翻译', icon: Languages },
   { id: 'settings', label: '设置', icon: Settings }
 ]
 
@@ -16,6 +20,9 @@ function App(): React.JSX.Element {
   const [page, setPage] = useState<Page>('workspaces')
 
   useEffect(() => initTaskSync(), [])
+  useEffect(() => {
+    void useSettings.getState().load()
+  }, [])
 
   return (
     <div className="flex h-full">
@@ -38,7 +45,9 @@ function App(): React.JSX.Element {
         </nav>
       </aside>
       <main className="flex-1 overflow-y-auto">
-        {page === 'workspaces' ? <WorkspacesPage /> : <SettingsPage />}
+        {page === 'workspaces' && <WorkspacesPage />}
+        {page === 'translate' && <TranslateDebugPage />}
+        {page === 'settings' && <SettingsPage />}
       </main>
     </div>
   )
