@@ -17,6 +17,7 @@ import {
   type Settings,
   type ToolsReport
 } from '@shared/types'
+import { AccountsCard } from '@renderer/components/AccountsCard'
 import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
 import {
@@ -378,6 +379,7 @@ export function SettingsPage(): React.JSX.Element {
       <DownloadCard />
       <SubtitleCard />
       <ExportCard />
+      <AccountsCard />
       <ToolsCard />
       <SelfTestCard />
     </div>

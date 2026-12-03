@@ -152,6 +152,23 @@ bilibili-Cut/
 | `src/renderer/src/components/subtitle/*`       | `VideoPane`（视频 + 可拖动字幕浮层）、`CueTable`（虚拟滚动表格 + 行内编辑）、`CueTrack`（字幕块轨道：拖边缘/平移/吸附/缩放，标出删除区间）、`FindReplace`、`HistoryDialog`。                                                                                                                              |
 | `src/renderer/src/pages/SettingsPage.tsx`      | 新增「字幕」卡：单条中文字数上限（`settings.maxChars`）。                                                                                                                                                                                                                                                 |
 
+## M7 新增（投稿）
+
+| 文件 | 功能 |
+| --- | --- |
+| `src/shared/project.ts` | 新增 `UploadDraftSchema`（账号、标题、分区、标签、简介、自制/转载、来源、封面、定时发布）；`Project` 加 `upload`、`uploadedAt`。 |
+| `src/shared/upload.ts` | 投稿规则：`UPLOAD_LIMITS`（标题 80、简介 2000、标签 ≤12 个且每个 ≤20 字、定时 2 小时–15 天）、`validateDraft()`、`splitTags()`、默认分区 171（电子竞技）。 |
+| `src/shared/types.ts` | 新增 `BiliAccount`、`QrLoginStart/Poll`、`BiliCategory`、`UploadPrefs`、`UploadPrep`、`WS_FILES.final/uploadCover`、`accounts.*`/`upload.*` API 和 IPC 通道。 |
+| `src/main/bili.ts` | 直连 B 站接口（Node fetch，不走 YouTube 代理）：TV 端扫码登录（签名同 biliup）、`nav` 读昵称头像/判断登录有效、创作中心分区树，拉不到时用内置常用分区。 |
+| `src/main/accounts.ts` | 账号存储 `userData/accounts/`：`<mid>.json`（biliup cookies，权限 600）、`<mid>.avatar.jpg`、`index.json`（昵称等）；扫码登录、列表（可联网检查登录状态）、删除。 |
+| `src/main/biliup.ts` | 纯函数：拼 biliup 参数（统一 `--key=value`）、解析进度 / BV 号 / B 站错误信息、去 ANSI。 |
+| `src/main/upload.ts` | ⑥ 投稿：草稿保存、偏好（上次的账号/分区/标签，`userData/upload-prefs.json`）、封面（选图片或从原片截帧 → `upload/cover.jpg`）、`upload` 任务（提交前校验、先检查登录、`script` 伪终端跑 biliup 拿进度、成功写 BV 号）、取消、启动时把中断的上传标成错误。 |
+| `src/main/errors.ts` | `classifyError` 可传规则集；新增 `BILIUP_RULES`。 |
+| `src/renderer/src/components/UploadStep.tsx` | ⑥ 投稿页：头像切换账号、成片检查（导出过期时提醒）、表单（自动保存草稿）、封面面板（换图片 / 从视频截取 / 用原封面）、提交和进度、取消、错误、成功（BV 号和链接）、重复投稿确认。 |
+| `src/renderer/src/components/LoginDialog.tsx` | 扫码登录弹窗：二维码、已扫码待确认、过期刷新、成功。 |
+| `src/renderer/src/components/AccountsCard.tsx` / `AccountAvatar.tsx` | 设置页的 B 站账号卡（添加、删除、过期提示）；头像。 |
+| `src/renderer/src/stores/accounts.ts` | 账号仓库。 |
+
 ## 现状与下一步
 
 - 已有：构建/打包链路、外部程序下载与路径解析、子进程封装、类型化 IPC、TaskQueue、设置页验收界面。

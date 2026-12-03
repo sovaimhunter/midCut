@@ -7,6 +7,7 @@ import { CutStep } from '@renderer/components/CutStep'
 import { ExportStep } from '@renderer/components/ExportStep'
 import { SourceStep } from '@renderer/components/SourceStep'
 import { SubtitleStep } from '@renderer/components/SubtitleStep'
+import { UploadStep } from '@renderer/components/UploadStep'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
 import { useWorkspaces } from '@renderer/stores/workspaces'
@@ -22,7 +23,7 @@ const STEPS: { id: StepId; label: string; available(p: Project): true | string }
   { id: 'translate', label: '翻译', available: () => '即将推出' },
   { id: 'subtitle', label: '字幕', available: () => true },
   { id: 'export', label: '导出', available: () => true },
-  { id: 'upload', label: '投稿', available: () => '即将推出' }
+  { id: 'upload', label: '投稿', available: () => true }
 ]
 
 function StepBadge({ state, index }: { state: StepState; index: number }): React.JSX.Element {
@@ -159,6 +160,7 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
           {step === 'cut' && <CutStep project={project} />}
           {step === 'subtitle' && <SubtitleStep project={project} />}
           {step === 'export' && <ExportStep project={project} />}
+          {step === 'upload' && <UploadStep project={project} />}
         </section>
       </div>
       <DeleteDialog project={project} open={deleting} onClose={() => setDeleting(false)} />

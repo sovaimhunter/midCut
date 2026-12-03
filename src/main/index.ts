@@ -6,6 +6,7 @@ import { registerIpc } from './ipc'
 import { handleMediaProtocol, registerMediaScheme } from './media'
 import { resumeInterrupted } from './source'
 import { taskQueue } from './tasks'
+import { markInterruptedUploads } from './upload'
 import { workspaces } from './workspaces'
 
 registerMediaScheme()
@@ -58,6 +59,8 @@ app.whenReady().then(() => {
   resumeInterrupted().catch((err) => console.error('[resume]', err))
   // 上次没导出完的从头重跑
   resumeExports().catch((err) => console.error('[resume export]', err))
+  // 上次没传完的投稿不能续传，标成中断
+  markInterruptedUploads().catch((err) => console.error('[upload]', err))
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
