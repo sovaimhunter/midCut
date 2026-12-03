@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   CheckCircle2,
   CircleAlert,
@@ -15,8 +15,7 @@ import {
   type ExportQuality,
   type FfmpegCapabilities,
   type Settings,
-  type SettingsPatch,
-  type ToolsReport
+  type SettingsPatch
 } from '@shared/types'
 import { AccountsCard } from '@renderer/components/AccountsCard'
 import { GlossaryCard } from '@renderer/components/settings/GlossaryCard'
@@ -33,6 +32,7 @@ import {
 } from '@renderer/components/ui/card'
 import { useSettings as useSettingsStore } from '@renderer/stores/settings'
 import { useTasks } from '@renderer/stores/tasks'
+import { useTools } from '@renderer/stores/tools'
 import { reloadWorkspaces } from '@renderer/stores/workspaces'
 
 const BROWSER_LABELS: Record<CookieBrowser, string> = {
@@ -220,25 +220,7 @@ function StatusIcon({ ok }: { ok: boolean }): React.JSX.Element {
 }
 
 function ToolsCard(): React.JSX.Element {
-  const [report, setReport] = useState<ToolsReport | null>(null)
-  const [loading, setLoading] = useState(true)
-
-  // 首次加载：setState 放在 Promise 回调里，而不是直接在 effect 里调用
-  useEffect(() => {
-    void window.api.system.checkTools().then((r) => {
-      setReport(r)
-      setLoading(false)
-    })
-  }, [])
-
-  const refresh = async (): Promise<void> => {
-    setLoading(true)
-    try {
-      setReport(await window.api.system.checkTools())
-    } finally {
-      setLoading(false)
-    }
-  }
+  const { report, loading, error, refresh } = useTools()
 
   return (
     <Card>
@@ -253,9 +235,13 @@ function ToolsCard(): React.JSX.Element {
         </Button>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {report === null ? (
-          <p className="text-sm text-muted-foreground">检查中…</p>
-        ) : (
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            组件检查失败，请点击「重新检查」重试。
+          </p>
+        )}
+        {loading && report === null && <p className="text-sm text-muted-foreground">检查中…</p>}
+        {report && (
           <>
             <ul className="divide-y rounded-lg border">
               {report.tools.map((t) => (
