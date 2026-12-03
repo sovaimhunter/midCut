@@ -159,3 +159,16 @@ bilibili-Cut/
 - 已有（M2）：波形时间轴、删除区间增删改、SponsorBlock 预填、成片时长、预览成片。
 - 已有（M4）：字幕校对页（手动编辑全套、轨道拖动、快捷键、校验、撤销重做、版本历史、样式和位置）。
 - 未有：翻译、智能体、导出、投稿——对应方案 M3、M5–M7；yt-dlp 应用内更新。
+- 未有：剪辑、翻译、字幕编辑、智能体、导出、投稿——对应方案 M2–M7；yt-dlp 应用内更新。
+
+### M6 导出
+
+| 文件                                         | 功能                                                                                                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/timeline.ts`                     | 剪辑时间换算（方案 §7.4）：`normalizeCuts`、`keptSegments`、`outputDuration`、`mapTime`、`remapCues`。纯函数，M2 算成片时长也可以用。          |
+| `src/shared/subtitle.ts`                     | `Cue` / `subtitles/current.json` 的 zod schema。                                                                                               |
+| `src/shared/styles.ts`                       | 字幕样式预设（尺寸按 1080 高度定义）。                                                                                                         |
+| `src/main/ass.ts`                            | 生成 ASS：样式、Alignment/MarginV、PlayRes = 原片分辨率、文字转义。                                                                            |
+| `src/main/exportPlan.ts`                     | 拼 ffmpeg 参数：trim/atrim + concat、subtitles 滤镜（两层转义）、编码器、码率估算。                                                            |
+| `src/main/export.ts`                         | 导出任务：检查输入和成片是否过期（`inspectExport`）、ffprobe、写 final.ass、编码进度和剩余时间、取消、硬件编码失败时退回软件编码、启动时恢复。 |
+| `src/renderer/src/components/ExportStep.tsx` | ⑤ 导出页：输入概况、开始/取消/重新导出、进度、过期提示、成片播放。                                                                             |

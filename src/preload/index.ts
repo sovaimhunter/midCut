@@ -48,6 +48,11 @@ const api: BiliCutApi = {
     setReviewed: (id, reviewed) => ipcRenderer.invoke(IPC.setSubtitleReviewed, id, reviewed),
     setStyle: (id, style) => ipcRenderer.invoke(IPC.setSubtitleStyle, id, style)
   },
+  exports: {
+    inspect: (id) => ipcRenderer.invoke(IPC.inspectExport, id),
+    start: (id) => ipcRenderer.invoke(IPC.startExport, id),
+    cancel: (id) => ipcRenderer.invoke(IPC.cancelExport, id)
+  },
   tasks: {
     list: () => ipcRenderer.invoke(IPC.listTasks),
     cancel: (id) => ipcRenderer.invoke(IPC.cancelTask, id),

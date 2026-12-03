@@ -63,6 +63,34 @@ const YTDLP_RULES: Rule[] = [
   }
 ]
 
+/** ffmpeg 导出相关 */
+const FFMPEG_RULES: Rule[] = [
+  {
+    test: /No such filter: 'subtitles'|Filter not found/i,
+    code: 'ffmpeg.libass',
+    message: '当前的 ffmpeg 不支持烧录字幕',
+    hint: '需要带 libass 的 ffmpeg，请在「设置 → 组件」里检查'
+  },
+  {
+    test: /videotoolbox|Error while opening encoder|Could not open encoder|Error initializing output stream/i,
+    code: 'ffmpeg.encoder',
+    message: '视频编码器启动失败',
+    hint: '在「设置 → 导出」里换成 H.264 再试'
+  },
+  {
+    test: /Unable to open .*\.ass|Unable to parse .*\.ass/i,
+    code: 'ffmpeg.ass',
+    message: '字幕文件读取失败',
+    hint: '重试一次；仍然失败请查看详情'
+  },
+  {
+    test: /Invalid data found when processing input|moov atom not found|End of file/i,
+    code: 'ffmpeg.input',
+    message: '原片文件损坏或不完整',
+    hint: '回到「素材」重新下载原片'
+  }
+]
+
 function tail(s: string): string {
   return s.length > RAW_LIMIT ? '…' + s.slice(-RAW_LIMIT) : s
 }
@@ -76,7 +104,7 @@ export function classifyError(err: unknown, fallback = '操作失败'): AppError
       .filter((l) => /^ERROR|error/i.test(l))
       .join('\n')
     const haystack = errorLines || raw
-    for (const rule of YTDLP_RULES) {
+    for (const rule of [...YTDLP_RULES, ...FFMPEG_RULES]) {
       if (rule.test.test(haystack)) {
         return { code: rule.code, message: rule.message, hint: rule.hint, raw }
       }

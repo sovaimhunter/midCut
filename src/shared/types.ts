@@ -6,6 +6,7 @@ import type { Cut, Project } from './project'
 
 export type { Cut, Project, SourceInfo, SponsorBlockState, StepId, StepState } from './project'
 import type { Cue, SubtitleBundle, VersionInfo, VersionSource } from './subtitle'
+export type { ExportResult } from './project'
 
 // ---------- 外部程序 ----------
 
@@ -85,6 +86,46 @@ export interface Settings {
   proxy: string
   /** 单条中文字幕的字数上限（翻译断句和校对提示共用） */
   maxChars: number
+  /** 导出编码器：hevc_videotoolbox（默认，文件小）或 h264_videotoolbox（兼容性好） */
+  exportCodec: ExportCodec
+  /** 码率策略：standard = 按分辨率和原片估算；high = 再提高 50% */
+  exportQuality: ExportQuality
+}
+
+export const EXPORT_CODECS = ['hevc', 'h264'] as const
+export type ExportCodec = (typeof EXPORT_CODECS)[number]
+export const EXPORT_QUALITIES = ['standard', 'high'] as const
+export type ExportQuality = (typeof EXPORT_QUALITIES)[number]
+
+// ---------- 导出 ----------
+
+/** 导出前的检查结果，导出页显示用 */
+export interface ExportInspect {
+  /** 原片是否已下载 */
+  hasVideo: boolean
+  /** 有没有字幕文件（subtitles/current.json） */
+  hasSubtitles: boolean
+  /** 换算到成片时间轴后剩下的字幕条数 */
+  cueCount: number
+  /** 原片里的字幕条数 */
+  sourceCueCount: number
+  /** 字幕文件读取失败的原因 */
+  subtitleError?: string
+  /** 原片时长 / 成片时长（秒） */
+  duration: number
+  outputDuration: number
+  /** 删除区间数（规整之后） */
+  cutCount: number
+  /** 当前输入的指纹 */
+  fingerprint: string
+  /** 已有成片，且和当前输入一致 */
+  upToDate: boolean
+  /** 成片文件存在 */
+  hasOutput: boolean
+  /** 成片的绝对路径（在访达中显示用） */
+  outputPath: string
+  codec: ExportCodec
+  quality: ExportQuality
 }
 
 // ---------- 工作区 ----------
@@ -110,7 +151,10 @@ export const WS_FILES = {
   /** 波形峰值（由预览代理的音轨算出来，剪辑页时间轴用） */
   peaks: 'source/peaks.json',
   words: 'subtitles/words.json',
-  cues: 'subtitles/current.json'
+  cues: 'subtitles/current.json',
+  subtitles: 'subtitles/current.json',
+  finalAss: 'output/final.ass',
+  finalVideo: 'output/final.mp4'
 } as const
 
 /** 渲染进程访问工作区文件用的自定义协议（见 main/media.ts） */
@@ -196,6 +240,14 @@ export interface BiliCutApi {
     setReviewed(id: string, reviewed: boolean): Promise<void>
     setStyle(id: string, style: Project['style']): Promise<void>
   }
+  exports: {
+    /** 检查导出的输入（字幕、剪辑）和成片是否过期 */
+    inspect(id: string): Promise<ExportInspect>
+    /** 开始导出（排进导出队列） */
+    start(id: string): Promise<void>
+    /** 取消导出（已编码的部分会被丢弃） */
+    cancel(id: string): Promise<void>
+  }
   tasks: {
     list(): Promise<TaskInfo[]>
     cancel(id: string): Promise<void>
@@ -234,5 +286,8 @@ export const IPC = {
   importVtt: 'subtitles:importVtt',
   createEmptySubtitles: 'subtitles:createEmpty',
   setSubtitleReviewed: 'subtitles:setReviewed',
-  setSubtitleStyle: 'subtitles:setStyle'
+  setSubtitleStyle: 'subtitles:setStyle',
+  inspectExport: 'exports:inspect',
+  startExport: 'exports:start',
+  cancelExport: 'exports:cancel'
 } as const

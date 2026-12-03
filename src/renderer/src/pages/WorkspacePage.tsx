@@ -4,6 +4,7 @@ import type { Project, StepId, StepState } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { CutStep } from '@renderer/components/CutStep'
+import { ExportStep } from '@renderer/components/ExportStep'
 import { SourceStep } from '@renderer/components/SourceStep'
 import { SubtitleStep } from '@renderer/components/SubtitleStep'
 import { cn } from '@renderer/lib/utils'
@@ -20,7 +21,7 @@ const STEPS: { id: StepId; label: string; available(p: Project): true | string }
   },
   { id: 'translate', label: '翻译', available: () => '即将推出' },
   { id: 'subtitle', label: '字幕', available: () => true },
-  { id: 'export', label: '导出', available: () => '即将推出' },
+  { id: 'export', label: '导出', available: () => true },
   { id: 'upload', label: '投稿', available: () => '即将推出' }
 ]
 
@@ -157,6 +158,7 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
           {step === 'source' && <SourceStep project={project} />}
           {step === 'cut' && <CutStep project={project} />}
           {step === 'subtitle' && <SubtitleStep project={project} />}
+          {step === 'export' && <ExportStep project={project} />}
         </section>
       </div>
       <DeleteDialog project={project} open={deleting} onClose={() => setDeleting(false)} />
