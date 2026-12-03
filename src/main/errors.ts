@@ -4,7 +4,7 @@ import { ProcessError } from './proc'
 /** 原始日志只保留最后这么多字符，免得 project.json 过大 */
 const RAW_LIMIT = 4000
 
-interface Rule {
+export interface Rule {
   test: RegExp
   code: string
   message: string
@@ -63,11 +63,43 @@ const YTDLP_RULES: Rule[] = [
   }
 ]
 
+/** biliup（投稿）的报错。B 站接口返回的 message 会被单独提取出来显示，见 classifyUploadError */
+export const BILIUP_RULES: Rule[] = [
+  {
+    test: /code"?:\s*-101\b|账号未登录|登录失败|Login failed|cookie.*(?:expired|invalid)/i,
+    code: 'biliup.login',
+    message: 'B 站登录已过期',
+    hint: '重新扫码登录这个账号（会覆盖旧的登录信息）'
+  },
+  {
+    test: /No such file or directory|open cookies file/i,
+    code: 'biliup.nofile',
+    message: '找不到要上传的文件或登录信息',
+    hint: '确认成片还在 output 目录里，账号没有被删除'
+  },
+  {
+    test: /频繁|too frequent|访问频率/i,
+    code: 'biliup.ratelimit',
+    message: 'B 站限制了投稿频率',
+    hint: '过一段时间再投'
+  },
+  {
+    test: /timed out|Connection refused|Connection reset|Network is unreachable|dns error|error sending request|tcp connect|operation timed out/i,
+    code: 'network',
+    message: '网络连接失败',
+    hint: '检查网络后重试；如果开了代理，确认 B 站走的是直连'
+  }
+]
+
 function tail(s: string): string {
   return s.length > RAW_LIMIT ? '…' + s.slice(-RAW_LIMIT) : s
 }
 
-export function classifyError(err: unknown, fallback = '操作失败'): AppError {
+export function classifyError(
+  err: unknown,
+  fallback = '操作失败',
+  rules: Rule[] = YTDLP_RULES
+): AppError {
   if (err instanceof ProcessError) {
     const raw = tail([err.result.stderr, err.result.stdout].filter(Boolean).join('\n').trim())
     // 只看 ERROR 行，WARNING 里常有无关的关键词
@@ -76,7 +108,7 @@ export function classifyError(err: unknown, fallback = '操作失败'): AppError
       .filter((l) => /^ERROR|error/i.test(l))
       .join('\n')
     const haystack = errorLines || raw
-    for (const rule of YTDLP_RULES) {
+    for (const rule of rules) {
       if (rule.test.test(haystack)) {
         return { code: rule.code, message: rule.message, hint: rule.hint, raw }
       }

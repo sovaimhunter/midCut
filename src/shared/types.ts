@@ -2,9 +2,9 @@
  * 主进程、preload、渲染进程共用的类型。
  * 这里只放类型和常量，不能引用 Node 或 DOM 的 API。
  */
-import type { Project } from './project'
+import type { Project, UploadDraft } from './project'
 
-export type { Project, StepId, StepState, SourceInfo } from './project'
+export type { Project, StepId, StepState, SourceInfo, UploadDraft } from './project'
 
 // ---------- 外部程序 ----------
 
@@ -103,7 +103,10 @@ export const WS_FILES = {
   video: 'source/video.mkv',
   preview: 'source/preview.mp4',
   subs: 'source/subs.en.vtt',
-  cover: 'source/cover.jpg'
+  cover: 'source/cover.jpg',
+  final: 'output/final.mp4',
+  /** 投稿时换的封面（自选图片或从视频截取的一帧） */
+  uploadCover: 'upload/cover.jpg'
 } as const
 
 /** 渲染进程访问工作区文件用的自定义协议（见 main/media.ts） */
@@ -112,6 +115,51 @@ export const MEDIA_SCHEME = 'bilicut-media'
 export function mediaUrl(workspaceId: string, relPath: string, version?: string | number): string {
   const base = `${MEDIA_SCHEME}://local/${encodeURIComponent(workspaceId)}/${relPath}`
   return version === undefined ? base : `${base}?v=${encodeURIComponent(String(version))}`
+}
+
+// ---------- B 站账号与投稿（方案 §10） ----------
+
+export interface BiliAccount {
+  mid: number
+  name: string
+  /** 头像（data URL）；没下载到时为空 */
+  avatar?: string
+  addedAt: string
+  /** ok = 登录有效；expired = 需要重新扫码；unknown = 没检查成功（例如断网） */
+  status: 'ok' | 'expired' | 'unknown'
+}
+
+export interface QrLoginStart {
+  authCode: string
+  /** 二维码图片（data URL） */
+  qrImage: string
+}
+
+export type QrLoginPoll =
+  | { status: 'waiting' }
+  | { status: 'scanned' }
+  | { status: 'expired' }
+  | { status: 'done'; account: BiliAccount }
+  | { status: 'error'; error: AppError }
+
+export interface BiliCategory {
+  id: number
+  name: string
+  children: { id: number; name: string; desc?: string }[]
+}
+
+/** 跨工作区记住的投稿选项：下次默认用上次的账号、分区和标签 */
+export interface UploadPrefs {
+  lastAccount?: number
+  lastTid?: number
+  lastTags?: string[]
+}
+
+export interface UploadPrep {
+  /** output/final.mp4 是否存在 */
+  finalExists: boolean
+  finalSize?: number
+  prefs: UploadPrefs
 }
 
 // ---------- 暴露给渲染进程的 API ----------
@@ -144,6 +192,27 @@ export interface BiliCutApi {
     openFolder(id: string): Promise<void>
     onUpdate(listener: (e: WorkspaceEvent) => void): () => void
   }
+  accounts: {
+    /** verify = true 时顺便检查每个账号的登录是否还有效（会联网） */
+    list(verify?: boolean): Promise<BiliAccount[]>
+    /** 生成扫码登录的二维码 */
+    startLogin(): Promise<QrLoginStart>
+    /** 查询扫码结果；成功时保存账号 */
+    pollLogin(authCode: string): Promise<QrLoginPoll>
+    remove(mid: number): Promise<void>
+  }
+  upload: {
+    prepare(id: string): Promise<UploadPrep>
+    saveDraft(id: string, draft: UploadDraft): Promise<void>
+    /** 分区列表：用账号登录状态从 B 站拉取，失败时用内置的常用分区 */
+    categories(mid?: number): Promise<BiliCategory[]>
+    /** 选一张图片当封面；取消时返回 false */
+    chooseCover(id: string): Promise<boolean>
+    /** 从原片第 seconds 秒截一帧当封面 */
+    captureCover(id: string, seconds: number): Promise<void>
+    start(id: string): Promise<void>
+    cancel(id: string): Promise<void>
+  }
   tasks: {
     list(): Promise<TaskInfo[]>
     cancel(id: string): Promise<void>
@@ -170,5 +239,16 @@ export const IPC = {
   pauseSource: 'workspaces:pauseSource',
   removeWorkspace: 'workspaces:remove',
   openWorkspaceFolder: 'workspaces:openFolder',
-  workspaceUpdate: 'workspaces:update'
+  workspaceUpdate: 'workspaces:update',
+  listAccounts: 'accounts:list',
+  startLogin: 'accounts:startLogin',
+  pollLogin: 'accounts:pollLogin',
+  removeAccount: 'accounts:remove',
+  prepareUpload: 'upload:prepare',
+  saveUploadDraft: 'upload:saveDraft',
+  uploadCategories: 'upload:categories',
+  chooseCover: 'upload:chooseCover',
+  captureCover: 'upload:captureCover',
+  startUpload: 'upload:start',
+  cancelUpload: 'upload:cancel'
 } as const

@@ -51,6 +51,26 @@ export const SourceInfoSchema = z.object({
 })
 export type SourceInfo = z.infer<typeof SourceInfoSchema>
 
+/** ⑥ 投稿表单草稿（方案 §10.2），边填边存，关掉应用也不会丢 */
+export const UploadDraftSchema = z.object({
+  /** 用哪个 B 站账号投稿 */
+  accountMid: z.number().optional(),
+  title: z.string().default(''),
+  /** 分区 id */
+  tid: z.number().optional(),
+  tags: z.array(z.string()).default(() => []),
+  desc: z.string().default(''),
+  /** 1 = 自制，2 = 转载 */
+  copyright: z.union([z.literal(1), z.literal(2)]).default(2),
+  /** 转载来源；为空时用原视频链接 */
+  source: z.string().optional(),
+  /** 封面（工作区内相对路径）；为空时用 source/cover.jpg */
+  cover: z.string().optional(),
+  /** 定时发布时间（秒级时间戳）；为空 = 立即发布 */
+  dtime: z.number().optional()
+})
+export type UploadDraft = z.infer<typeof UploadDraftSchema>
+
 export const ProjectSchema = z.object({
   /** = 工作区目录名 */
   id: z.string(),
@@ -96,6 +116,9 @@ export const ProjectSchema = z.object({
     .object({ preset: z.string(), marginV: z.number(), alignment: z.number() })
     .default(() => ({ preset: 'default', marginV: 60, alignment: 2 })),
   glossaryOverride: z.record(z.string(), z.string()).optional(),
-  bvid: z.string().optional()
+  upload: UploadDraftSchema.optional(),
+  bvid: z.string().optional(),
+  /** 投稿成功的时间（ISO） */
+  uploadedAt: z.string().optional()
 })
 export type Project = z.infer<typeof ProjectSchema>

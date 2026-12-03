@@ -15,6 +15,7 @@ import {
   type Settings,
   type ToolsReport
 } from '@shared/types'
+import { AccountsCard } from '@renderer/components/AccountsCard'
 import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
 import {
@@ -299,6 +300,7 @@ export function SettingsPage(): React.JSX.Element {
       <h1 className="text-xl font-semibold">设置</h1>
       <WorkspaceRootCard />
       <DownloadCard />
+      <AccountsCard />
       <ToolsCard />
       <SelfTestCard />
     </div>

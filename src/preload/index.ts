@@ -31,6 +31,21 @@ const api: BiliCutApi = {
     openFolder: (id) => ipcRenderer.invoke(IPC.openWorkspaceFolder, id),
     onUpdate: (listener) => subscribe<WorkspaceEvent>(IPC.workspaceUpdate, listener)
   },
+  accounts: {
+    list: (verify) => ipcRenderer.invoke(IPC.listAccounts, verify),
+    startLogin: () => ipcRenderer.invoke(IPC.startLogin),
+    pollLogin: (authCode) => ipcRenderer.invoke(IPC.pollLogin, authCode),
+    remove: (mid) => ipcRenderer.invoke(IPC.removeAccount, mid)
+  },
+  upload: {
+    prepare: (id) => ipcRenderer.invoke(IPC.prepareUpload, id),
+    saveDraft: (id, draft) => ipcRenderer.invoke(IPC.saveUploadDraft, id, draft),
+    categories: (mid) => ipcRenderer.invoke(IPC.uploadCategories, mid),
+    chooseCover: (id) => ipcRenderer.invoke(IPC.chooseCover, id),
+    captureCover: (id, seconds) => ipcRenderer.invoke(IPC.captureCover, id, seconds),
+    start: (id) => ipcRenderer.invoke(IPC.startUpload, id),
+    cancel: (id) => ipcRenderer.invoke(IPC.cancelUpload, id)
+  },
   tasks: {
     list: () => ipcRenderer.invoke(IPC.listTasks),
     cancel: (id) => ipcRenderer.invoke(IPC.cancelTask, id),
