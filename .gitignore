@@ -1,0 +1,9 @@
+node_modules
+dist
+out
+.DS_Store
+.eslintcache
+*.log*
+
+# 外部程序由 scripts/fetch-binaries.mjs 下载，不进仓库
+resources/bin/
