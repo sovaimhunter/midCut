@@ -31,6 +31,17 @@ const api: BiliCutApi = {
     openFolder: (id) => ipcRenderer.invoke(IPC.openWorkspaceFolder, id),
     onUpdate: (listener) => subscribe<WorkspaceEvent>(IPC.workspaceUpdate, listener)
   },
+  subtitles: {
+    load: (id) => ipcRenderer.invoke(IPC.loadSubtitles, id),
+    save: (id, cues) => ipcRenderer.invoke(IPC.saveSubtitles, id, cues),
+    snapshot: (id, cues, label, source) =>
+      ipcRenderer.invoke(IPC.snapshotSubtitles, id, cues, label, source),
+    readSnapshot: (id, version) => ipcRenderer.invoke(IPC.readSnapshot, id, version),
+    importFromVtt: (id) => ipcRenderer.invoke(IPC.importVtt, id),
+    createEmpty: (id) => ipcRenderer.invoke(IPC.createEmptySubtitles, id),
+    setReviewed: (id, reviewed) => ipcRenderer.invoke(IPC.setSubtitleReviewed, id, reviewed),
+    setStyle: (id, style) => ipcRenderer.invoke(IPC.setSubtitleStyle, id, style)
+  },
   tasks: {
     list: () => ipcRenderer.invoke(IPC.listTasks),
     cancel: (id) => ipcRenderer.invoke(IPC.cancelTask, id),

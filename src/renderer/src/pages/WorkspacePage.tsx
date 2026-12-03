@@ -4,6 +4,7 @@ import type { Project, StepId, StepState } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { SourceStep } from '@renderer/components/SourceStep'
+import { SubtitleStep } from '@renderer/components/SubtitleStep'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
 import { useWorkspaces } from '@renderer/stores/workspaces'
@@ -12,7 +13,7 @@ const STEPS: { id: StepId; label: string; ready: boolean }[] = [
   { id: 'source', label: '素材', ready: true },
   { id: 'cut', label: '剪辑', ready: false },
   { id: 'translate', label: '翻译', ready: false },
-  { id: 'subtitle', label: '字幕', ready: false },
+  { id: 'subtitle', label: '字幕', ready: true },
   { id: 'export', label: '导出', ready: false },
   { id: 'upload', label: '投稿', ready: false }
 ]
@@ -138,8 +139,14 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
             </button>
           ))}
         </nav>
-        <section className="min-w-0 flex-1 overflow-y-auto">
+        <section
+          className={cn(
+            'min-w-0 flex-1',
+            step === 'subtitle' ? 'overflow-hidden' : 'overflow-y-auto'
+          )}
+        >
           {step === 'source' && <SourceStep project={project} />}
+          {step === 'subtitle' && <SubtitleStep project={project} />}
         </section>
       </div>
       <DeleteDialog project={project} open={deleting} onClose={() => setDeleting(false)} />
