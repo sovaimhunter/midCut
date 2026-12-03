@@ -28,8 +28,6 @@ function WorkspaceRow({
 }): React.JSX.Element {
   const go = useNav((s) => s.go)
   const status = projectStatus(project)
-  const active =
-    project.steps.source.status === 'running' || project.steps.source.status === 'queued'
   return (
     <div className="group relative flex items-center rounded-lg transition-colors hover:bg-accent/60">
       <button
@@ -45,13 +43,13 @@ function WorkspaceRow({
             {project.duration > 0 && <span>{formatDuration(project.duration)}</span>}
             <span>·</span>
             <span className={cn('flex items-center gap-1', TONE_CLASS[status.tone])}>
-              {active && <Loader2 className="size-3 animate-spin" />}
+              {status.active && <Loader2 className="size-3 animate-spin" />}
               {status.text}
             </span>
             <span>·</span>
             <span>{timeAgo(project.updatedAt)}</span>
           </span>
-          {active && <Progress value={status.progress} className="max-w-xs" />}
+          {status.active && <Progress value={status.progress} className="max-w-xs" />}
         </div>
       </button>
       {/* 悬停整行时才显示，避免误点 */}

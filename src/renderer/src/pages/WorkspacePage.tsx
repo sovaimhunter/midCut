@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Check, FolderOpen, Loader2, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Check, Loader2, TriangleAlert } from 'lucide-react'
 import type { Project, StepId, StepState } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { CutStep } from '@renderer/components/CutStep'
@@ -87,12 +87,6 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
         <h1 className="min-w-0 flex-1 truncate font-semibold" title={project.title}>
           {project.title}
         </h1>
-        <div className="no-drag flex gap-1">
-          <Button variant="ghost" size="sm" onClick={() => window.api.workspaces.openFolder(id)}>
-            <FolderOpen />
-            打开文件夹
-          </Button>
-        </div>
       </header>
       <div className="flex min-h-0 flex-1">
         <nav className="flex w-36 shrink-0 flex-col gap-1 border-r p-3">
