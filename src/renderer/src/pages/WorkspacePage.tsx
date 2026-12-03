@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { ArrowLeft, Check, FolderOpen, Loader2, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Check, FolderOpen, Loader2, TriangleAlert } from 'lucide-react'
 import type { Project, StepId, StepState } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
-import { Dialog } from '@renderer/components/ui/dialog'
 import { CutStep } from '@renderer/components/CutStep'
 import { ExportStep } from '@renderer/components/ExportStep'
 import { SourceStep } from '@renderer/components/SourceStep'
@@ -56,51 +55,11 @@ function StepBadge({ state, index }: { state: StepState; index: number }): React
   }
 }
 
-function DeleteDialog({
-  project,
-  open,
-  onClose
-}: {
-  project: Project
-  open: boolean
-  onClose(): void
-}): React.JSX.Element {
-  const go = useNav((s) => s.go)
-  const [busy, setBusy] = useState(false)
-  return (
-    <Dialog open={open} onClose={() => !busy && onClose()} title="删除工作区">
-      <p className="text-sm">「{project.title}」的整个工作区（包括下载的视频）会被移到废纸篓。</p>
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={busy}>
-          取消
-        </Button>
-        <Button
-          variant="destructive"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            try {
-              await window.api.workspaces.remove(project.id)
-              go({ page: 'workspaces' })
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          {busy && <Loader2 className="animate-spin" />}
-          移到废纸篓
-        </Button>
-      </div>
-    </Dialog>
-  )
-}
-
 export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
   const go = useNav((s) => s.go)
   const project = useWorkspaces((s) => s.projects[id])
   const loaded = useWorkspaces((s) => s.loaded)
   const [step, setStep] = useState<StepId>('source')
-  const [deleting, setDeleting] = useState(false)
 
   if (!project) {
     return (
@@ -132,10 +91,6 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
           <Button variant="ghost" size="sm" onClick={() => window.api.workspaces.openFolder(id)}>
             <FolderOpen />
             打开文件夹
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => setDeleting(true)}>
-            <Trash2 />
-            删除
           </Button>
         </div>
       </header>
@@ -174,7 +129,6 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
           {step === 'upload' && <UploadStep project={project} />}
         </section>
       </div>
-      <DeleteDialog project={project} open={deleting} onClose={() => setDeleting(false)} />
     </div>
   )
 }

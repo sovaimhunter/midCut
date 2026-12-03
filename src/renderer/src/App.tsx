@@ -28,25 +28,41 @@ function App(): React.JSX.Element {
 
   // 工作区详情页属于「工作区」这一项
   const current = route.page === 'workspace' ? 'workspaces' : route.page
+  // 进入工作区后侧栏收成图标栏，把空间留给编辑区
+  const collapsed = route.page === 'workspace'
 
   return (
     <div className="flex h-full">
-      <aside className="drag flex w-52 shrink-0 flex-col border-r bg-sidebar pt-12">
-        <div className="px-5 pb-4 text-lg font-semibold">BiliCut</div>
+      <aside
+        className={cn(
+          'drag flex shrink-0 flex-col overflow-hidden border-r bg-sidebar pt-12 transition-[width] duration-200',
+          collapsed ? 'w-[76px]' : 'w-52'
+        )}
+      >
+        <div
+          className={cn(
+            'px-5 pb-4 text-lg font-semibold whitespace-nowrap',
+            collapsed && 'invisible'
+          )}
+        >
+          BiliCut
+        </div>
         <nav className="no-drag flex flex-col gap-1 px-3">
           {NAV.map(({ page, label, icon: Icon }) => (
             <button
               key={page}
               onClick={() => go({ page })}
+              title={collapsed ? label : undefined}
               className={cn(
-                'flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors',
+                'flex items-center gap-2 rounded-md py-2 text-sm whitespace-nowrap transition-colors',
+                collapsed ? 'justify-center px-0' : 'px-3',
                 current === page
                   ? 'bg-accent font-medium'
                   : 'text-muted-foreground hover:bg-accent/60'
               )}
             >
-              <Icon className="size-4" />
-              {label}
+              <Icon className="size-4 shrink-0" />
+              {!collapsed && label}
             </button>
           ))}
         </nav>

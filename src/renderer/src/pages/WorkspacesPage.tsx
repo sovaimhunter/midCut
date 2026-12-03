@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Clapperboard, Loader2, Plus } from 'lucide-react'
+import { Clapperboard, Loader2, Plus, Trash2 } from 'lucide-react'
 import type { Project } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Progress } from '@renderer/components/ui/progress'
 import { Cover } from '@renderer/components/Cover'
+import { DeleteWorkspaceDialog } from '@renderer/components/DeleteWorkspaceDialog'
 import { NewWorkspaceDialog } from '@renderer/components/NewWorkspaceDialog'
 import { formatDuration, projectStatus, timeAgo, type Tone } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
@@ -18,39 +19,59 @@ const TONE_CLASS: Record<Tone, string> = {
   error: 'text-destructive'
 }
 
-function WorkspaceRow({ project }: { project: Project }): React.JSX.Element {
+function WorkspaceRow({
+  project,
+  onDelete
+}: {
+  project: Project
+  onDelete(): void
+}): React.JSX.Element {
   const go = useNav((s) => s.go)
   const status = projectStatus(project)
   const active =
     project.steps.source.status === 'running' || project.steps.source.status === 'queued'
   return (
-    <button
-      onClick={() => go({ page: 'workspace', id: project.id })}
-      className="flex w-full items-center gap-4 rounded-lg p-3 text-left transition-colors hover:bg-accent/60"
-    >
-      <Cover project={project} className="w-36" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="truncate font-medium" title={project.title}>
-          {project.title}
-        </span>
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          {project.duration > 0 && <span>{formatDuration(project.duration)}</span>}
-          <span>·</span>
-          <span className={cn('flex items-center gap-1', TONE_CLASS[status.tone])}>
-            {active && <Loader2 className="size-3 animate-spin" />}
-            {status.text}
+    <div className="group relative flex items-center rounded-lg transition-colors hover:bg-accent/60">
+      <button
+        onClick={() => go({ page: 'workspace', id: project.id })}
+        className="flex min-w-0 flex-1 items-center gap-4 p-3 pr-14 text-left"
+      >
+        <Cover project={project} className="w-36" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="truncate font-medium" title={project.title}>
+            {project.title}
           </span>
-          <span>·</span>
-          <span>{timeAgo(project.updatedAt)}</span>
-        </span>
-        {active && <Progress value={status.progress} className="max-w-xs" />}
-      </div>
-    </button>
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            {project.duration > 0 && <span>{formatDuration(project.duration)}</span>}
+            <span>·</span>
+            <span className={cn('flex items-center gap-1', TONE_CLASS[status.tone])}>
+              {active && <Loader2 className="size-3 animate-spin" />}
+              {status.text}
+            </span>
+            <span>·</span>
+            <span>{timeAgo(project.updatedAt)}</span>
+          </span>
+          {active && <Progress value={status.progress} className="max-w-xs" />}
+        </div>
+      </button>
+      {/* 悬停整行时才显示，避免误点 */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="absolute right-3 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
+        onClick={onDelete}
+        title="删除工作区"
+        aria-label="删除工作区"
+      >
+        <Trash2 />
+      </Button>
+    </div>
   )
 }
 
 export function WorkspacesPage(): React.JSX.Element {
   const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState<Project | null>(null)
   const loaded = useWorkspaces((s) => s.loaded)
   const projectMap = useWorkspaces((s) => s.projects)
   const projects = useMemo(
@@ -80,11 +101,14 @@ export function WorkspacesPage(): React.JSX.Element {
       ) : (
         <div className="flex flex-col gap-1 px-5 pb-8">
           {projects.map((p) => (
-            <WorkspaceRow key={p.id} project={p} />
+            <WorkspaceRow key={p.id} project={p} onDelete={() => setDeleting(p)} />
           ))}
         </div>
       )}
       <NewWorkspaceDialog open={creating} onClose={() => setCreating(false)} />
+      {deleting && (
+        <DeleteWorkspaceDialog project={deleting} open onClose={() => setDeleting(null)} />
+      )}
     </div>
   )
 }
