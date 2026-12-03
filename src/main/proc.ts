@@ -2,6 +2,8 @@ import { spawn } from 'child_process'
 
 export interface RunOptions {
   cwd?: string
+  /** 额外的环境变量（会合并到 process.env 上） */
+  env?: Record<string, string>
   /** 每收到一行 stdout 调用一次（已去掉换行符） */
   onStdoutLine?: (line: string) => void
   /** 每收到一行 stderr 调用一次 */
@@ -50,7 +52,11 @@ export function run(cmd: string, args: string[], opts: RunOptions = {}): Promise
       return
     }
 
-    const child = spawn(cmd, args, { cwd: opts.cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(cmd, args, {
+      cwd: opts.cwd,
+      env: opts.env ? { ...process.env, ...opts.env } : process.env,
+      stdio: ['ignore', 'pipe', 'pipe']
+    })
     let stdout = ''
     let stderr = ''
     const outLines = lineSplitter(opts.onStdoutLine)

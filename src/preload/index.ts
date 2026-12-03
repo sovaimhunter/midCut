@@ -1,5 +1,14 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type BiliCutApi, type TaskInfo } from '@shared/types'
+import { IPC, type BiliCutApi, type TaskInfo, type WorkspaceEvent } from '@shared/types'
+
+/** 订阅主进程推送，返回取消订阅函数 */
+function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
+  const handler = (_e: IpcRendererEvent, payload: T): void => listener(payload)
+  ipcRenderer.on(channel, handler)
+  return () => {
+    ipcRenderer.removeListener(channel, handler)
+  }
+}
 
 const api: BiliCutApi = {
   system: {
@@ -7,16 +16,25 @@ const api: BiliCutApi = {
     runEncodeSelfTest: () => ipcRenderer.invoke(IPC.runEncodeSelfTest),
     showInFolder: (path) => ipcRenderer.invoke(IPC.showInFolder, path)
   },
+  settings: {
+    get: () => ipcRenderer.invoke(IPC.getSettings),
+    set: (patch) => ipcRenderer.invoke(IPC.setSettings, patch),
+    chooseWorkspaceRoot: () => ipcRenderer.invoke(IPC.chooseWorkspaceRoot)
+  },
+  workspaces: {
+    list: () => ipcRenderer.invoke(IPC.listWorkspaces),
+    get: (id) => ipcRenderer.invoke(IPC.getWorkspace, id),
+    create: (url) => ipcRenderer.invoke(IPC.createWorkspace, url),
+    startSource: (id) => ipcRenderer.invoke(IPC.startSource, id),
+    pauseSource: (id) => ipcRenderer.invoke(IPC.pauseSource, id),
+    remove: (id) => ipcRenderer.invoke(IPC.removeWorkspace, id),
+    openFolder: (id) => ipcRenderer.invoke(IPC.openWorkspaceFolder, id),
+    onUpdate: (listener) => subscribe<WorkspaceEvent>(IPC.workspaceUpdate, listener)
+  },
   tasks: {
     list: () => ipcRenderer.invoke(IPC.listTasks),
     cancel: (id) => ipcRenderer.invoke(IPC.cancelTask, id),
-    onUpdate: (listener) => {
-      const handler = (_e: IpcRendererEvent, task: TaskInfo): void => listener(task)
-      ipcRenderer.on(IPC.taskUpdate, handler)
-      return () => {
-        ipcRenderer.removeListener(IPC.taskUpdate, handler)
-      }
-    }
+    onUpdate: (listener) => subscribe<TaskInfo>(IPC.taskUpdate, listener)
   }
 }
 

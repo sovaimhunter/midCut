@@ -8,8 +8,15 @@ import {
   RefreshCw,
   XCircle
 } from 'lucide-react'
-import type { FfmpegCapabilities, ToolsReport } from '@shared/types'
+import {
+  COOKIE_BROWSERS,
+  type CookieBrowser,
+  type FfmpegCapabilities,
+  type Settings,
+  type ToolsReport
+} from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
+import { Input } from '@renderer/components/ui/input'
 import {
   Card,
   CardContent,
@@ -18,6 +25,133 @@ import {
   CardTitle
 } from '@renderer/components/ui/card'
 import { useTasks } from '@renderer/stores/tasks'
+import { reloadWorkspaces } from '@renderer/stores/workspaces'
+
+const BROWSER_LABELS: Record<CookieBrowser, string> = {
+  chrome: 'Chrome',
+  safari: 'Safari',
+  firefox: 'Firefox',
+  edge: 'Edge',
+  brave: 'Brave'
+}
+
+function useSettings(): [Settings | null, (s: Settings) => void] {
+  const [settings, setSettings] = useState<Settings | null>(null)
+  useEffect(() => {
+    void window.api.settings.get().then(setSettings)
+  }, [])
+  return [settings, setSettings]
+}
+
+function WorkspaceRootCard(): React.JSX.Element {
+  const [settings, setSettings] = useSettings()
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>工作区目录</CardTitle>
+        <CardDescription>每个视频的素材、字幕和成片都放在这里的一个子文件夹里</CardDescription>
+      </CardHeader>
+      <CardContent className="flex items-center gap-2">
+        <span
+          className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-sm select-text"
+          title={settings?.workspaceRoot}
+        >
+          {settings?.workspaceRoot ?? '…'}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={async () => {
+            const next = await window.api.settings.chooseWorkspaceRoot()
+            if (next) {
+              setSettings(next)
+              await reloadWorkspaces()
+            }
+          }}
+        >
+          更改
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!settings}
+          onClick={() => settings && window.api.system.showInFolder(settings.workspaceRoot)}
+        >
+          <FolderOpen />
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+function DownloadCard(): React.JSX.Element {
+  const [settings, setSettings] = useSettings()
+  const [proxy, setProxy] = useState<string | null>(null)
+  const save = async (patch: Partial<Settings>): Promise<void> => {
+    setSettings(await window.api.settings.set(patch))
+  }
+  const proxyValue = proxy ?? settings?.proxy ?? ''
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>下载</CardTitle>
+        <CardDescription>
+          YouTube 要求「验证你不是机器人」时，需要借用浏览器里的登录状态
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        <label className="flex flex-col gap-1.5">
+          <span className="font-medium">使用浏览器登录状态</span>
+          <select
+            className="h-9 w-56 rounded-md border bg-transparent px-2"
+            value={settings?.cookiesFromBrowser ?? ''}
+            disabled={!settings}
+            onChange={(e) =>
+              void save({ cookiesFromBrowser: e.target.value as CookieBrowser | '' })
+            }
+          >
+            <option value="">不使用</option>
+            {COOKIE_BROWSERS.map((b) => (
+              <option key={b} value={b}>
+                {BROWSER_LABELS[b]}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted-foreground">
+            先在所选浏览器里登录 YouTube。Chrome
+            第一次使用时会弹出钥匙串授权，请点「始终允许」；Safari 需要在「系统设置 → 隐私与安全性 →
+            完全磁盘访问权限」里允许 BiliCut。
+          </span>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-medium">代理</span>
+          <div className="flex gap-2">
+            <Input
+              className="w-72"
+              placeholder="留空则跟随系统代理，例如 http://127.0.0.1:7890"
+              value={proxyValue}
+              disabled={!settings}
+              onChange={(e) => setProxy(e.target.value)}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9"
+              disabled={!settings || proxy === null || proxy.trim() === settings.proxy}
+              onClick={async () => {
+                await save({ proxy: proxyValue })
+                setProxy(null)
+              }}
+            >
+              保存
+            </Button>
+          </div>
+        </label>
+      </CardContent>
+    </Card>
+  )
+}
 
 const CAPABILITY_LABELS: Record<keyof FfmpegCapabilities, string> = {
   libass: '字幕烧录（libass）',
@@ -163,6 +297,8 @@ export function SettingsPage(): React.JSX.Element {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
       <h1 className="text-xl font-semibold">设置</h1>
+      <WorkspaceRootCard />
+      <DownloadCard />
       <ToolsCard />
       <SelfTestCard />
     </div>

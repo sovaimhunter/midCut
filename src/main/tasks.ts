@@ -10,10 +10,14 @@ export interface TaskContext {
 
 export type TaskRunner = (ctx: TaskContext) => Promise<void>
 
+export type CancelReason = 'user' | 'shutdown'
+
 interface Entry {
   info: TaskInfo
   runner: TaskRunner
   abort: AbortController
+  /** 运行中时，runner 结束（无论成功失败）后 resolve */
+  done?: Promise<void>
 }
 
 /**
@@ -51,22 +55,53 @@ export class TaskQueue extends EventEmitter {
     return [...this.entries.values()].map((e) => ({ ...e.info }))
   }
 
-  cancel(id: string): void {
+  /** 某个工作区某种任务里还没结束的那个（排队中或运行中） */
+  findActive(workspaceId: string, kind: TaskKind): TaskInfo | undefined {
+    for (const { info } of this.entries.values()) {
+      if (info.workspaceId !== workspaceId || info.kind !== kind) continue
+      if (info.status === 'queued' || info.status === 'running') return { ...info }
+    }
+    return undefined
+  }
+
+  /**
+   * 取消任务。reason 会作为 signal.reason 传给 runner，
+   * runner 可以据此区分「用户暂停」和「应用退出」。
+   */
+  cancel(id: string, reason: CancelReason = 'user'): void {
     const entry = this.entries.get(id)
     if (!entry) return
     if (entry.info.status === 'queued') {
+      entry.abort.abort(reason)
       this.finish(entry, 'canceled')
     } else if (entry.info.status === 'running') {
       // runner 收到 abort 后会 reject，状态在 execute 里更新
-      entry.abort.abort()
+      entry.abort.abort(reason)
     }
+  }
+
+  /** 取消并等待 runner 收尾（子进程退出），最多 timeoutMs */
+  async cancelAndWait(id: string, reason: CancelReason = 'user', timeoutMs = 5000): Promise<void> {
+    const done = this.entries.get(id)?.done
+    this.cancel(id, reason)
+    if (done) await Promise.race([done, new Promise((r) => setTimeout(r, timeoutMs))])
+  }
+
+  /** 应用退出前调用：终止所有子进程，并等运行中的任务收尾（最多 timeoutMs） */
+  async shutdown(timeoutMs = 3000): Promise<void> {
+    const running: Promise<void>[] = []
+    for (const entry of this.entries.values()) {
+      if (entry.info.status === 'running' && entry.done) running.push(entry.done)
+      this.cancel(entry.info.id, 'shutdown')
+    }
+    await Promise.race([Promise.allSettled(running), new Promise((r) => setTimeout(r, timeoutMs))])
   }
 
   private pump(): void {
     for (const entry of this.entries.values()) {
       if (entry.info.status !== 'queued') continue
       if (this.running.has(entry.info.kind)) continue
-      void this.execute(entry)
+      entry.done = this.execute(entry)
     }
   }
 

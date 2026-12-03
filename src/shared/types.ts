@@ -2,6 +2,9 @@
  * 主进程、preload、渲染进程共用的类型。
  * 这里只放类型和常量，不能引用 Node 或 DOM 的 API。
  */
+import type { Project } from './project'
+
+export type { Project, StepId, StepState, SourceInfo } from './project'
 
 // ---------- 外部程序 ----------
 
@@ -57,6 +60,60 @@ export interface TaskInfo {
   finishedAt?: number
 }
 
+// ---------- 错误 ----------
+
+/** 归类后的错误（方案 §12）：给用户看的提示 + 建议操作 + 原始日志 */
+export interface AppError {
+  code: string
+  message: string
+  hint?: string
+  raw?: string
+}
+
+// ---------- 设置 ----------
+
+export const COOKIE_BROWSERS = ['chrome', 'safari', 'firefox', 'edge', 'brave'] as const
+export type CookieBrowser = (typeof COOKIE_BROWSERS)[number]
+
+export interface Settings {
+  /** 工作区根目录，默认 ~/Movies/BiliCut */
+  workspaceRoot: string
+  /** yt-dlp --cookies-from-browser，应对 YouTube 人机验证；空 = 不使用 */
+  cookiesFromBrowser: CookieBrowser | ''
+  /** yt-dlp --proxy；空 = 跟随系统代理 */
+  proxy: string
+}
+
+// ---------- 工作区 ----------
+
+export type CreateWorkspaceResult =
+  | { ok: true; project: Project }
+  | { ok: false; error: AppError; /** 这个视频已经有工作区了 */ existingId?: string }
+
+export interface WorkspaceEvent {
+  id: string
+  /** null = 工作区被删除 */
+  project: Project | null
+}
+
+/** 工作区内的固定文件路径（相对工作区目录） */
+export const WS_FILES = {
+  project: 'project.json',
+  info: 'source/info.json',
+  video: 'source/video.mkv',
+  preview: 'source/preview.mp4',
+  subs: 'source/subs.en.vtt',
+  cover: 'source/cover.jpg'
+} as const
+
+/** 渲染进程访问工作区文件用的自定义协议（见 main/media.ts） */
+export const MEDIA_SCHEME = 'bilicut-media'
+
+export function mediaUrl(workspaceId: string, relPath: string, version?: string | number): string {
+  const base = `${MEDIA_SCHEME}://local/${encodeURIComponent(workspaceId)}/${relPath}`
+  return version === undefined ? base : `${base}?v=${encodeURIComponent(String(version))}`
+}
+
 // ---------- 暴露给渲染进程的 API ----------
 
 export interface BiliCutApi {
@@ -66,6 +123,26 @@ export interface BiliCutApi {
     runEncodeSelfTest(): Promise<string>
     /** 在访达中显示文件 */
     showInFolder(path: string): Promise<void>
+  }
+  settings: {
+    get(): Promise<Settings>
+    set(patch: Partial<Settings>): Promise<Settings>
+    /** 弹出目录选择框修改工作区根目录；取消时返回 null */
+    chooseWorkspaceRoot(): Promise<Settings | null>
+  }
+  workspaces: {
+    list(): Promise<Project[]>
+    get(id: string): Promise<Project | null>
+    /** 读取视频信息并创建工作区，然后自动开始下载素材 */
+    create(url: string): Promise<CreateWorkspaceResult>
+    /** 开始 / 继续 / 重试素材下载 */
+    startSource(id: string): Promise<void>
+    /** 暂停素材下载（已下载的部分保留，之后可以继续） */
+    pauseSource(id: string): Promise<void>
+    /** 移到废纸篓 */
+    remove(id: string): Promise<void>
+    openFolder(id: string): Promise<void>
+    onUpdate(listener: (e: WorkspaceEvent) => void): () => void
   }
   tasks: {
     list(): Promise<TaskInfo[]>
@@ -82,5 +159,16 @@ export const IPC = {
   showInFolder: 'system:showInFolder',
   listTasks: 'tasks:list',
   cancelTask: 'tasks:cancel',
-  taskUpdate: 'tasks:update'
+  taskUpdate: 'tasks:update',
+  getSettings: 'settings:get',
+  setSettings: 'settings:set',
+  chooseWorkspaceRoot: 'settings:chooseWorkspaceRoot',
+  listWorkspaces: 'workspaces:list',
+  getWorkspace: 'workspaces:get',
+  createWorkspace: 'workspaces:create',
+  startSource: 'workspaces:startSource',
+  pauseSource: 'workspaces:pauseSource',
+  removeWorkspace: 'workspaces:remove',
+  openWorkspaceFolder: 'workspaces:openFolder',
+  workspaceUpdate: 'workspaces:update'
 } as const
