@@ -5,6 +5,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
 import { CutStep } from '@renderer/components/CutStep'
 import { SourceStep } from '@renderer/components/SourceStep'
+import { SubtitleStep } from '@renderer/components/SubtitleStep'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
 import { useWorkspaces } from '@renderer/stores/workspaces'
@@ -18,7 +19,7 @@ const STEPS: { id: StepId; label: string; available(p: Project): true | string }
     available: (p) => p.source.hasPreview || '素材下载完成后才能剪辑'
   },
   { id: 'translate', label: '翻译', available: () => '即将推出' },
-  { id: 'subtitle', label: '字幕', available: () => '即将推出' },
+  { id: 'subtitle', label: '字幕', available: () => true },
   { id: 'export', label: '导出', available: () => '即将推出' },
   { id: 'upload', label: '投稿', available: () => '即将推出' }
 ]
@@ -147,9 +148,15 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
             )
           })}
         </nav>
-        <section className="min-w-0 flex-1 overflow-y-auto">
+        <section
+          className={cn(
+            'min-w-0 flex-1',
+            step === 'subtitle' ? 'overflow-hidden' : 'overflow-y-auto'
+          )}
+        >
           {step === 'source' && <SourceStep project={project} />}
           {step === 'cut' && <CutStep project={project} />}
+          {step === 'subtitle' && <SubtitleStep project={project} />}
         </section>
       </div>
       <DeleteDialog project={project} open={deleting} onClose={() => setDeleting(false)} />

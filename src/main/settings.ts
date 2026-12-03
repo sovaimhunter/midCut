@@ -8,7 +8,8 @@ import { writeJsonAtomic } from './fsutil'
 const SettingsSchema = z.object({
   workspaceRoot: z.string().min(1).optional(),
   cookiesFromBrowser: z.enum([...COOKIE_BROWSERS, '']).default(''),
-  proxy: z.string().default('')
+  proxy: z.string().default(''),
+  maxChars: z.number().int().min(5).max(60).default(20)
 })
 
 function settingsPath(): string {
@@ -19,7 +20,8 @@ function defaults(): Settings {
   return {
     workspaceRoot: join(app.getPath('videos'), 'BiliCut'),
     cookiesFromBrowser: '',
-    proxy: ''
+    proxy: '',
+    maxChars: 20
   }
 }
 

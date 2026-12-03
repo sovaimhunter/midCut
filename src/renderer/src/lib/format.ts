@@ -71,8 +71,12 @@ export function projectStatus(p: Project): { text: string; tone: Tone; progress?
       }
     case 'error':
       return { text: s.error?.message ?? '下载失败', tone: 'error' }
-    case 'done':
+    case 'done': {
+      if (p.steps.export.status === 'stale') return { text: '成片需要重新导出', tone: 'warn' }
+      if (p.steps.subtitle.status === 'done') return { text: '字幕已校对', tone: 'ok' }
+      if (p.steps.subtitle.message) return { text: '字幕校对中', tone: 'busy' }
       return { text: '素材已就绪', tone: 'ok' }
+    }
     default:
       return { text: '未开始', tone: 'muted' }
   }

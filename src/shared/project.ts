@@ -112,6 +112,10 @@ export const ProjectSchema = z.object({
   cuts: z.array(CutSchema).default(() => []),
   /** 没有这个字段 = 还没查过 SponsorBlock，进入剪辑页时自动预填一次 */
   sponsorBlock: SponsorBlockStateSchema.optional(),
+  /**
+   * 字幕样式：preset 见 @shared/styles；alignment 用 ASS 的值（2 底部、8 顶部）；
+   * marginV 和预设一样按画面高度 1080 定义，生成 ASS 时按原片高度缩放。
+   */
   style: z
     .object({ preset: z.string(), marginV: z.number(), alignment: z.number() })
     .default(() => ({ preset: 'default', marginV: 60, alignment: 2 })),

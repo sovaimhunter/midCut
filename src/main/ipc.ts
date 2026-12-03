@@ -1,9 +1,22 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
+import { z } from 'zod'
+import { CueSchema, VersionSourceSchema } from '@shared/subtitle'
+import { ProjectSchema } from '@shared/project'
 import { IPC, type Cut, type Settings, type WorkspaceEvent } from '@shared/types'
 import { completeCut, fetchSponsorBlock, getPeaks, setCuts } from './cut'
 import { getSettings, setSettings } from './settings'
 import { createWorkspace, pauseSource, startSource } from './source'
+import {
+  createEmpty,
+  importFromVtt,
+  loadSubtitles,
+  readSnapshot,
+  saveSnapshot,
+  saveSubtitles,
+  setSubtitleReviewed,
+  setSubtitleStyle
+} from './subtitles'
 import { checkTools, encodeSelfTest } from './system'
 import { taskQueue } from './tasks'
 import { clearCookieCache } from './ytdlp'
@@ -73,6 +86,31 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.setCuts, (_e, id: string, cuts: Cut[]) => setCuts(id, cuts))
   ipcMain.handle(IPC.fetchSponsorBlock, (_e, id: string) => fetchSponsorBlock(id))
   ipcMain.handle(IPC.completeCut, (_e, id: string) => completeCut(id))
+
+  // ---------- 字幕 ----------
+  const Cues = z.array(CueSchema)
+  ipcMain.handle(IPC.loadSubtitles, (_e, id: string) => loadSubtitles(id))
+  ipcMain.handle(IPC.saveSubtitles, (_e, id: string, cues: unknown) =>
+    saveSubtitles(id, Cues.parse(cues))
+  )
+  ipcMain.handle(
+    IPC.snapshotSubtitles,
+    (_e, id: string, cues: unknown, label: string, source: unknown) =>
+      saveSnapshot(id, Cues.parse(cues), String(label), VersionSourceSchema.parse(source))
+  )
+  ipcMain.handle(IPC.readSnapshot, (_e, id: string, version: number) =>
+    readSnapshot(id, Number(version))
+  )
+  ipcMain.handle(IPC.importVtt, async (_e, id: string) => {
+    await importFromVtt(id)
+  })
+  ipcMain.handle(IPC.createEmptySubtitles, (_e, id: string) => createEmpty(id))
+  ipcMain.handle(IPC.setSubtitleReviewed, async (_e, id: string, reviewed: boolean) => {
+    await setSubtitleReviewed(id, Boolean(reviewed))
+  })
+  ipcMain.handle(IPC.setSubtitleStyle, async (_e, id: string, style: unknown) => {
+    await setSubtitleStyle(id, ProjectSchema.shape.style.unwrap().parse(style))
+  })
 
   // ---------- 任务 ----------
   ipcMain.handle(IPC.listTasks, () => taskQueue.list())

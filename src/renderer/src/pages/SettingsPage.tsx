@@ -153,6 +153,37 @@ function DownloadCard(): React.JSX.Element {
   )
 }
 
+/** 字幕：单条字数上限（翻译断句和校对提示共用；M3 合并后挪到「翻译」设置里） */
+function SubtitleCard(): React.JSX.Element {
+  const [settings, setSettings] = useSettings()
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>字幕</CardTitle>
+        <CardDescription>校对时超过上限的字幕会标黄提示，不影响保存</CardDescription>
+      </CardHeader>
+      <CardContent className="text-sm">
+        <label className="flex items-center gap-2">
+          <span className="font-medium">单条中文字数上限</span>
+          <Input
+            type="number"
+            min={5}
+            max={60}
+            className="w-20"
+            value={settings?.maxChars ?? 20}
+            disabled={!settings}
+            onChange={async (e) => {
+              const n = Math.round(Number(e.target.value))
+              if (n >= 5 && n <= 60) setSettings(await window.api.settings.set({ maxChars: n }))
+            }}
+          />
+          <span className="text-muted-foreground">字</span>
+        </label>
+      </CardContent>
+    </Card>
+  )
+}
+
 const CAPABILITY_LABELS: Record<keyof FfmpegCapabilities, string> = {
   libass: '字幕烧录（libass）',
   delogo: '去 Logo（delogo）',
@@ -299,6 +330,7 @@ export function SettingsPage(): React.JSX.Element {
       <h1 className="text-xl font-semibold">设置</h1>
       <WorkspaceRootCard />
       <DownloadCard />
+      <SubtitleCard />
       <ToolsCard />
       <SelfTestCard />
     </div>

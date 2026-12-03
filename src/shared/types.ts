@@ -5,6 +5,7 @@
 import type { Cut, Project } from './project'
 
 export type { Cut, Project, SourceInfo, SponsorBlockState, StepId, StepState } from './project'
+import type { Cue, SubtitleBundle, VersionInfo, VersionSource } from './subtitle'
 
 // ---------- 外部程序 ----------
 
@@ -82,6 +83,8 @@ export interface Settings {
   cookiesFromBrowser: CookieBrowser | ''
   /** yt-dlp --proxy；空 = 跟随系统代理 */
   proxy: string
+  /** 单条中文字幕的字数上限（翻译断句和校对提示共用） */
+  maxChars: number
 }
 
 // ---------- 工作区 ----------
@@ -105,7 +108,9 @@ export const WS_FILES = {
   subs: 'source/subs.en.vtt',
   cover: 'source/cover.jpg',
   /** 波形峰值（由预览代理的音轨算出来，剪辑页时间轴用） */
-  peaks: 'source/peaks.json'
+  peaks: 'source/peaks.json',
+  words: 'subtitles/words.json',
+  cues: 'subtitles/current.json'
 } as const
 
 /** 渲染进程访问工作区文件用的自定义协议（见 main/media.ts） */
@@ -178,6 +183,19 @@ export interface BiliCutApi {
     /** 确认剪辑（可以一个区间都没有 = 不剪） */
     complete(id: string): Promise<void>
   }
+  subtitles: {
+    load(id: string): Promise<SubtitleBundle>
+    /** 覆盖写入 current.json */
+    save(id: string, cues: Cue[]): Promise<void>
+    /** 存一份版本快照 */
+    snapshot(id: string, cues: Cue[], label: string, source: VersionSource): Promise<VersionInfo>
+    readSnapshot(id: string, version: number): Promise<Cue[]>
+    /** 还没翻译时：用英文字幕生成字幕行（中文留空） */
+    importFromVtt(id: string): Promise<void>
+    createEmpty(id: string): Promise<void>
+    setReviewed(id: string, reviewed: boolean): Promise<void>
+    setStyle(id: string, style: Project['style']): Promise<void>
+  }
   tasks: {
     list(): Promise<TaskInfo[]>
     cancel(id: string): Promise<void>
@@ -208,5 +226,13 @@ export const IPC = {
   getPeaks: 'cut:getPeaks',
   setCuts: 'cut:setCuts',
   fetchSponsorBlock: 'cut:fetchSponsorBlock',
-  completeCut: 'cut:complete'
+  completeCut: 'cut:complete',
+  loadSubtitles: 'subtitles:load',
+  saveSubtitles: 'subtitles:save',
+  snapshotSubtitles: 'subtitles:snapshot',
+  readSnapshot: 'subtitles:readSnapshot',
+  importVtt: 'subtitles:importVtt',
+  createEmptySubtitles: 'subtitles:createEmpty',
+  setSubtitleReviewed: 'subtitles:setReviewed',
+  setSubtitleStyle: 'subtitles:setStyle'
 } as const

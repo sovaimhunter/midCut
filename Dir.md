@@ -136,10 +136,26 @@ bilibili-Cut/
 | `src/renderer/src/components/CutStep.tsx`     | ② 剪辑页：视频预览、播放控制、「预览成片」（播放时逐帧跳过删除区间）、I/O 标记起止、缩放、区间列表（时间输入框、用播放位置作为起止、跳到、删掉）、SponsorBlock 状态和重新查询、原片/删除/成片时长、确认剪辑。本地先改、300 ms 后按顺序保存。快捷键：空格、←/→（Shift 5 秒）、I、O、Delete、Esc。                                                                                          |
 | `src/renderer/src/components/CutTimeline.tsx` | wavesurfer.js v7 波形时间轴（预计算峰值 + 绑定 `<video>`），Regions 插件：空白处拖动新建、拖边缘改起止、拖中间平移；Timeline 刻度。                                                                                                                                                                                                                                                       |
 | `src/renderer/src/lib/time.ts`                | `formatTime`（`3:12.4`）/`parseTime`（`3:12.4`、`1:02:03`、`192.4`）。                                                                                                                                                                                                                                                                                                                    |
+## M4 新增（字幕编辑）
+
+> M4 基于 M1 工作树当时未提交的代码开发（M1–M3 分支尚未提交）。
+
+| 文件                                           | 功能                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/subtitle.ts`                       | `Cue`/`Word`/版本历史的 zod schema（历史索引格式和 M5 一致）；`current.json`/`words.json` 兼容读取（数组、`{cues}`、`{version,cues}`）；时间格式化/解析；校验（顺序、重叠、字数、时长、空中文）；编辑纯函数：改文字、改时间、微调、插入、删除、合并、拆分（有逐词时间戳时英文按词边界切）、查找替换预览。 |
+| `src/shared/styles.ts`                         | 字幕样式预设，**直接取自 M6**，保证预览和导出一致。所有尺寸（含 `style.marginV`）按 1080 高度定义。                                                                                                                                                                                                       |
+| `src/main/subtitles.ts`                        | 字幕读写：`current.json`、`history/index.json` + `vNNN.json` 快照、写盘串行化；保存后把 ⑤ 导出标成「需要更新」；临时功能「用英文 VTT 生成字幕行」（M3 合并后可删）。                                                                                                                                      |
+| `src/renderer/src/stores/subtitleEditor.ts`    | 编辑器状态：选择、编辑中的单元格、撤销/重做栈（按单次操作）、300ms 自动保存、停 3 秒存版本快照（标签汇总这段时间的操作）、回到任意版本。                                                                                                                                                                  |
+| `src/renderer/src/stores/player.ts`            | 预览视频的播放状态与控制（seek / toggle），播放时每帧更新时间。                                                                                                                                                                                                                                           |
+| `src/renderer/src/lib/subtitleActions.ts`      | 工具栏和快捷键共用的编辑操作。                                                                                                                                                                                                                                                                            |
+| `src/renderer/src/components/SubtitleStep.tsx` | ④ 字幕页：工具栏、快捷键、样式/位置、空状态、完成校对。                                                                                                                                                                                                                                                   |
+| `src/renderer/src/components/subtitle/*`       | `VideoPane`（视频 + 可拖动字幕浮层）、`CueTable`（虚拟滚动表格 + 行内编辑）、`CueTrack`（字幕块轨道：拖边缘/平移/吸附/缩放，标出删除区间）、`FindReplace`、`HistoryDialog`。                                                                                                                              |
+| `src/renderer/src/pages/SettingsPage.tsx`      | 新增「字幕」卡：单条中文字数上限（`settings.maxChars`）。                                                                                                                                                                                                                                                 |
 
 ## 现状与下一步
 
 - 已有：构建/打包链路、外部程序下载与路径解析、子进程封装、类型化 IPC、TaskQueue、设置页验收界面。
 - 已有（M1）：工作区列表/新建/删除、元数据、封面、英文 VTT、原片下载、预览代理、暂停/继续、断点恢复、错误归类。
 - 已有（M2）：波形时间轴、删除区间增删改、SponsorBlock 预填、成片时长、预览成片。
-- 未有：翻译、字幕编辑、智能体、导出、投稿——对应方案 M3–M7；yt-dlp 应用内更新。
+- 已有（M4）：字幕校对页（手动编辑全套、轨道拖动、快捷键、校验、撤销重做、版本历史、样式和位置）。
+- 未有：翻译、智能体、导出、投稿——对应方案 M3、M5–M7；yt-dlp 应用内更新。
