@@ -2,6 +2,17 @@
  * 主进程、preload、渲染进程共用的类型。
  * 这里只放类型和常量，不能引用 Node 或 DOM 的 API。
  */
+import type {
+  AgentContext,
+  AgentEvent,
+  ChatLog,
+  GlossaryEntry,
+  LlmConfigPatch,
+  LlmConfigView,
+  LlmTestResult,
+  SubtitleSnapshot,
+  SubtitleUpdate
+} from './subtitle'
 
 // ---------- 外部程序 ----------
 
@@ -67,6 +78,45 @@ export interface BiliCutApi {
     /** 在访达中显示文件 */
     showInFolder(path: string): Promise<void>
   }
+  llm: {
+    get(): Promise<LlmConfigView>
+    set(patch: LlmConfigPatch): Promise<LlmConfigView>
+    /** 测试连接，并检查模型是否支持工具调用 */
+    test(): Promise<LlmTestResult>
+  }
+  glossary: {
+    getGlobal(): Promise<GlossaryEntry[]>
+    setGlobal(list: GlossaryEntry[]): Promise<GlossaryEntry[]>
+  }
+  subtitles: {
+    /** 有字幕（subtitles/current.json）的工作区 */
+    listWorkspaces(): Promise<{ id: string; title: string }[]>
+    /** 生成一个示例工作区（开发和体验字幕助手用），返回 id */
+    createDemo(): Promise<string>
+    open(workspaceId: string): Promise<SubtitleSnapshot>
+    /** 手动改一行的中文或英文，直接生效 */
+    editCue(workspaceId: string, cueId: string, patch: { zh?: string; en?: string }): Promise<void>
+    undo(workspaceId: string): Promise<void>
+    redo(workspaceId: string): Promise<void>
+    restore(workspaceId: string, version: number): Promise<void>
+    /**
+     * 接受或拒绝暂存区的修改；changeIds 为空 = 全部。
+     * force：冲突时用助手的版本覆盖。返回因冲突没能接受的数量
+     */
+    decide(
+      workspaceId: string,
+      decision: 'accept' | 'reject',
+      changeIds?: string[],
+      force?: boolean
+    ): Promise<{ conflicts: number }>
+    onUpdate(listener: (u: SubtitleUpdate) => void): () => void
+  }
+  agent: {
+    send(workspaceId: string, text: string, ctx: AgentContext): Promise<void>
+    stop(workspaceId: string): Promise<void>
+    clear(workspaceId: string): Promise<ChatLog>
+    onEvent(listener: (e: AgentEvent) => void): () => void
+  }
   tasks: {
     list(): Promise<TaskInfo[]>
     cancel(id: string): Promise<void>
@@ -82,5 +132,23 @@ export const IPC = {
   showInFolder: 'system:showInFolder',
   listTasks: 'tasks:list',
   cancelTask: 'tasks:cancel',
-  taskUpdate: 'tasks:update'
+  taskUpdate: 'tasks:update',
+  llmGet: 'llm:get',
+  llmSet: 'llm:set',
+  llmTest: 'llm:test',
+  glossaryGetGlobal: 'glossary:getGlobal',
+  glossarySetGlobal: 'glossary:setGlobal',
+  subListWorkspaces: 'subtitles:listWorkspaces',
+  subCreateDemo: 'subtitles:createDemo',
+  subOpen: 'subtitles:open',
+  subEditCue: 'subtitles:editCue',
+  subUndo: 'subtitles:undo',
+  subRedo: 'subtitles:redo',
+  subRestore: 'subtitles:restore',
+  subDecide: 'subtitles:decide',
+  subUpdate: 'subtitles:update',
+  agentSend: 'agent:send',
+  agentStop: 'agent:stop',
+  agentClear: 'agent:clear',
+  agentEvent: 'agent:event'
 } as const

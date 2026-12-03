@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react'
-import { LayoutGrid, Settings } from 'lucide-react'
+import { LayoutGrid, Settings, Subtitles } from 'lucide-react'
 import { cn } from '@renderer/lib/utils'
 import { initTaskSync } from '@renderer/stores/tasks'
+import { initSubtitleSync } from '@renderer/stores/subtitle'
+import { SubtitlePage } from '@renderer/pages/SubtitlePage'
 import { SettingsPage } from '@renderer/pages/SettingsPage'
 import { WorkspacesPage } from '@renderer/pages/WorkspacesPage'
 
-type Page = 'workspaces' | 'settings'
+type Page = 'workspaces' | 'subtitle' | 'settings'
 
 const NAV: { id: Page; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'workspaces', label: '工作区', icon: LayoutGrid },
+  // TODO(合并 M1)：字幕页改成工作区里的第 ④ 步，这个入口去掉
+  { id: 'subtitle', label: '字幕', icon: Subtitles },
   { id: 'settings', label: '设置', icon: Settings }
 ]
 
@@ -16,6 +20,7 @@ function App(): React.JSX.Element {
   const [page, setPage] = useState<Page>('workspaces')
 
   useEffect(() => initTaskSync(), [])
+  useEffect(() => initSubtitleSync(), [])
 
   return (
     <div className="flex h-full">
@@ -37,9 +42,15 @@ function App(): React.JSX.Element {
           ))}
         </nav>
       </aside>
-      <main className="flex-1 overflow-y-auto">
-        {page === 'workspaces' ? <WorkspacesPage /> : <SettingsPage />}
-      </main>
+      {page === 'subtitle' ? (
+        <main className="min-w-0 flex-1">
+          <SubtitlePage />
+        </main>
+      ) : (
+        <main className="flex-1 overflow-y-auto">
+          {page === 'workspaces' ? <WorkspacesPage /> : <SettingsPage />}
+        </main>
+      )}
     </div>
   )
 }
