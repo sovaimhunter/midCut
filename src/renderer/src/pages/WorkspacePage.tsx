@@ -3,6 +3,7 @@ import { ArrowLeft, Check, FolderOpen, Loader2, Trash2, TriangleAlert } from 'lu
 import type { Project, StepId, StepState } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
+import { ExportStep } from '@renderer/components/ExportStep'
 import { SourceStep } from '@renderer/components/SourceStep'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
@@ -13,7 +14,7 @@ const STEPS: { id: StepId; label: string; ready: boolean }[] = [
   { id: 'cut', label: '剪辑', ready: false },
   { id: 'translate', label: '翻译', ready: false },
   { id: 'subtitle', label: '字幕', ready: false },
-  { id: 'export', label: '导出', ready: false },
+  { id: 'export', label: '导出', ready: true },
   { id: 'upload', label: '投稿', ready: false }
 ]
 
@@ -140,6 +141,7 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
         </nav>
         <section className="min-w-0 flex-1 overflow-y-auto">
           {step === 'source' && <SourceStep project={project} />}
+          {step === 'export' && <ExportStep project={project} />}
         </section>
       </div>
       <DeleteDialog project={project} open={deleting} onClose={() => setDeleting(false)} />

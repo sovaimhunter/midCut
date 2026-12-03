@@ -2,13 +2,15 @@ import { app } from 'electron'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { z } from 'zod'
-import { COOKIE_BROWSERS, type Settings } from '@shared/types'
+import { COOKIE_BROWSERS, EXPORT_CODECS, EXPORT_QUALITIES, type Settings } from '@shared/types'
 import { writeJsonAtomic } from './fsutil'
 
 const SettingsSchema = z.object({
   workspaceRoot: z.string().min(1).optional(),
   cookiesFromBrowser: z.enum([...COOKIE_BROWSERS, '']).default(''),
-  proxy: z.string().default('')
+  proxy: z.string().default(''),
+  exportCodec: z.enum(EXPORT_CODECS).default('hevc'),
+  exportQuality: z.enum(EXPORT_QUALITIES).default('standard')
 })
 
 function settingsPath(): string {
@@ -19,7 +21,9 @@ function defaults(): Settings {
   return {
     workspaceRoot: join(app.getPath('videos'), 'BiliCut'),
     cookiesFromBrowser: '',
-    proxy: ''
+    proxy: '',
+    exportCodec: 'hevc',
+    exportQuality: 'standard'
   }
 }
 

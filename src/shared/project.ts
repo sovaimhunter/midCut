@@ -51,6 +51,27 @@ export const SourceInfoSchema = z.object({
 })
 export type SourceInfo = z.infer<typeof SourceInfoSchema>
 
+/** 最近一次成功导出的成片 */
+export const ExportResultSchema = z.object({
+  /** 导出时输入（剪辑区间、字幕、样式、编码设置）的指纹；和现在的不一致 = 成片过期 */
+  fingerprint: z.string(),
+  finishedAt: z.string(),
+  /** 成片时长（秒） */
+  duration: z.number(),
+  /** 文件大小（字节） */
+  size: z.number(),
+  width: z.number(),
+  height: z.number(),
+  encoder: z.string(),
+  /** 视频码率 bit/s；软件编码按质量编码时为空 */
+  videoBitrate: z.number().optional(),
+  /** 烧进去的字幕条数 */
+  cueCount: z.number(),
+  /** 编码耗时（秒） */
+  elapsed: z.number()
+})
+export type ExportResult = z.infer<typeof ExportResultSchema>
+
 export const ProjectSchema = z.object({
   /** = 工作区目录名 */
   id: z.string(),
@@ -96,6 +117,8 @@ export const ProjectSchema = z.object({
     .object({ preset: z.string(), marginV: z.number(), alignment: z.number() })
     .default(() => ({ preset: 'default', marginV: 60, alignment: 2 })),
   glossaryOverride: z.record(z.string(), z.string()).optional(),
+  /** ⑤ 导出：最近一次成功导出的成片信息 */
+  export: ExportResultSchema.optional(),
   bvid: z.string().optional()
 })
 export type Project = z.infer<typeof ProjectSchema>

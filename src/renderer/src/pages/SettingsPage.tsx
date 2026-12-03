@@ -11,6 +11,8 @@ import {
 import {
   COOKIE_BROWSERS,
   type CookieBrowser,
+  type ExportCodec,
+  type ExportQuality,
   type FfmpegCapabilities,
   type Settings,
   type ToolsReport
@@ -147,6 +149,50 @@ function DownloadCard(): React.JSX.Element {
               保存
             </Button>
           </div>
+        </label>
+      </CardContent>
+    </Card>
+  )
+}
+
+function ExportCard(): React.JSX.Element {
+  const [settings, setSettings] = useSettings()
+  const save = async (patch: Partial<Settings>): Promise<void> => {
+    setSettings(await window.api.settings.set(patch))
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>导出</CardTitle>
+        <CardDescription>B 站上传后还会再转码一次，一般用默认设置就好</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        <label className="flex flex-col gap-1.5">
+          <span className="font-medium">编码器</span>
+          <select
+            className="h-9 w-56 rounded-md border bg-transparent px-2"
+            value={settings?.exportCodec ?? 'hevc'}
+            disabled={!settings}
+            onChange={(e) => void save({ exportCodec: e.target.value as ExportCodec })}
+          >
+            <option value="hevc">H.265 硬件编码（推荐）</option>
+            <option value="h264">H.264 硬件编码</option>
+          </select>
+          <span className="text-xs text-muted-foreground">
+            H.265 文件更小；如果成片在别的设备上放不出来，换成 H.264
+          </span>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-medium">码率</span>
+          <select
+            className="h-9 w-56 rounded-md border bg-transparent px-2"
+            value={settings?.exportQuality ?? 'standard'}
+            disabled={!settings}
+            onChange={(e) => void save({ exportQuality: e.target.value as ExportQuality })}
+          >
+            <option value="standard">标准（按分辨率和原片估算）</option>
+            <option value="high">高（再提高 50%）</option>
+          </select>
         </label>
       </CardContent>
     </Card>
@@ -299,6 +345,7 @@ export function SettingsPage(): React.JSX.Element {
       <h1 className="text-xl font-semibold">设置</h1>
       <WorkspaceRootCard />
       <DownloadCard />
+      <ExportCard />
       <ToolsCard />
       <SelfTestCard />
     </div>

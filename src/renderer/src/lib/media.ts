@@ -7,3 +7,8 @@ export function coverUrl(p: Project): string | undefined {
 export function previewUrl(p: Project): string | undefined {
   return p.source.hasPreview ? mediaUrl(p.id, WS_FILES.preview) : undefined
 }
+
+/** 成片；带上导出时间，重新导出后 <video> 不会用旧缓存 */
+export function finalVideoUrl(p: Project): string | undefined {
+  return p.export ? mediaUrl(p.id, WS_FILES.finalVideo, p.export.finishedAt) : undefined
+}

@@ -4,7 +4,8 @@
  */
 import type { Project } from './project'
 
-export type { Project, StepId, StepState, SourceInfo } from './project'
+export type { Project, StepId, StepState, SourceInfo, ExportResult } from './project'
+export type { Cue, SubtitleFile } from './subtitle'
 
 // ---------- 外部程序 ----------
 
@@ -82,6 +83,46 @@ export interface Settings {
   cookiesFromBrowser: CookieBrowser | ''
   /** yt-dlp --proxy；空 = 跟随系统代理 */
   proxy: string
+  /** 导出编码器：hevc_videotoolbox（默认，文件小）或 h264_videotoolbox（兼容性好） */
+  exportCodec: ExportCodec
+  /** 码率策略：standard = 按分辨率和原片估算；high = 再提高 50% */
+  exportQuality: ExportQuality
+}
+
+export const EXPORT_CODECS = ['hevc', 'h264'] as const
+export type ExportCodec = (typeof EXPORT_CODECS)[number]
+export const EXPORT_QUALITIES = ['standard', 'high'] as const
+export type ExportQuality = (typeof EXPORT_QUALITIES)[number]
+
+// ---------- 导出 ----------
+
+/** 导出前的检查结果，导出页显示用 */
+export interface ExportInspect {
+  /** 原片是否已下载 */
+  hasVideo: boolean
+  /** 有没有字幕文件（subtitles/current.json） */
+  hasSubtitles: boolean
+  /** 换算到成片时间轴后剩下的字幕条数 */
+  cueCount: number
+  /** 原片里的字幕条数 */
+  sourceCueCount: number
+  /** 字幕文件读取失败的原因 */
+  subtitleError?: string
+  /** 原片时长 / 成片时长（秒） */
+  duration: number
+  outputDuration: number
+  /** 删除区间数（规整之后） */
+  cutCount: number
+  /** 当前输入的指纹 */
+  fingerprint: string
+  /** 已有成片，且和当前输入一致 */
+  upToDate: boolean
+  /** 成片文件存在 */
+  hasOutput: boolean
+  /** 成片的绝对路径（在访达中显示用） */
+  outputPath: string
+  codec: ExportCodec
+  quality: ExportQuality
 }
 
 // ---------- 工作区 ----------
@@ -103,7 +144,10 @@ export const WS_FILES = {
   video: 'source/video.mkv',
   preview: 'source/preview.mp4',
   subs: 'source/subs.en.vtt',
-  cover: 'source/cover.jpg'
+  cover: 'source/cover.jpg',
+  subtitles: 'subtitles/current.json',
+  finalAss: 'output/final.ass',
+  finalVideo: 'output/final.mp4'
 } as const
 
 /** 渲染进程访问工作区文件用的自定义协议（见 main/media.ts） */
@@ -144,6 +188,14 @@ export interface BiliCutApi {
     openFolder(id: string): Promise<void>
     onUpdate(listener: (e: WorkspaceEvent) => void): () => void
   }
+  exports: {
+    /** 检查导出的输入（字幕、剪辑）和成片是否过期 */
+    inspect(id: string): Promise<ExportInspect>
+    /** 开始导出（排进导出队列） */
+    start(id: string): Promise<void>
+    /** 取消导出（已编码的部分会被丢弃） */
+    cancel(id: string): Promise<void>
+  }
   tasks: {
     list(): Promise<TaskInfo[]>
     cancel(id: string): Promise<void>
@@ -170,5 +222,8 @@ export const IPC = {
   pauseSource: 'workspaces:pauseSource',
   removeWorkspace: 'workspaces:remove',
   openWorkspaceFolder: 'workspaces:openFolder',
-  workspaceUpdate: 'workspaces:update'
+  workspaceUpdate: 'workspaces:update',
+  inspectExport: 'exports:inspect',
+  startExport: 'exports:start',
+  cancelExport: 'exports:cancel'
 } as const

@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
 import { IPC, type Settings, type WorkspaceEvent } from '@shared/types'
+import { cancelExport, inspectExport, startExport } from './export'
 import { getSettings, setSettings } from './settings'
 import { createWorkspace, pauseSource, startSource } from './source'
 import { checkTools, encodeSelfTest } from './system'
@@ -60,10 +61,16 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.removeWorkspace, async (_e, id: string) => {
     // 先停掉这个工作区的任务，等子进程退出后再移到废纸篓
     await pauseSource(id).catch(() => {})
+    await cancelExport(id).catch(() => {})
     const dir = await workspaces.dir(id)
     if (existsSync(dir)) await shell.trashItem(dir)
     workspaces.forget(id)
   })
+
+  // ---------- 导出 ----------
+  ipcMain.handle(IPC.inspectExport, (_e, id: string) => inspectExport(id))
+  ipcMain.handle(IPC.startExport, (_e, id: string) => startExport(id))
+  ipcMain.handle(IPC.cancelExport, (_e, id: string) => cancelExport(id))
 
   workspaces.on('update', (e: WorkspaceEvent) => broadcast(IPC.workspaceUpdate, e))
 
