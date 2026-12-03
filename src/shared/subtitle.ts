@@ -194,7 +194,7 @@ export function sortCues(cues: Cue[]): Cue[] {
 }
 
 /** 第一个 start > t 的下标（cues 已按 start 排序） */
-export function upperBound(cues: Cue[], t: number): number {
+export function upperBound(cues: readonly Pick<Cue, 'start'>[], t: number): number {
   let lo = 0
   let hi = cues.length
   while (lo < hi) {
@@ -206,7 +206,7 @@ export function upperBound(cues: Cue[], t: number): number {
 }
 
 /** 时间点 t 正在显示的字幕下标；没有返回 -1。重叠时取开始得最晚的那条 */
-export function cueIndexAt(cues: Cue[], t: number): number {
+export function cueIndexAt(cues: readonly Pick<Cue, 'start' | 'end'>[], t: number): number {
   const ub = upperBound(cues, t)
   // 往前看几条就够了：只有重叠的字幕才可能「开始得早、结束得晚」
   for (let i = ub - 1; i >= 0 && i >= ub - 8; i--) {

@@ -5,11 +5,13 @@
  * - PlayResX/PlayResY = 原片分辨率，尺寸按 高度/1080 缩放
  */
 import { getPreset, REFERENCE_HEIGHT } from '../shared/styles'
+import { SUBTITLE_SIDE_MARGIN } from '../shared/subtitleLayout'
 
 export interface AssCue {
   start: number
   end: number
   text: string
+  scaleX?: number
 }
 
 export interface AssOptions {
@@ -65,7 +67,7 @@ export function buildAss(cues: readonly AssCue[], opts: AssOptions): string {
   const alignment = Number.isInteger(opts.style.alignment)
     ? Math.min(9, Math.max(1, opts.style.alignment))
     : 2
-  const marginLR = Math.round(width * 0.05)
+  const marginLR = Math.round(width * SUBTITLE_SIDE_MARGIN)
 
   const style = [
     'Default',
@@ -94,18 +96,19 @@ export function buildAss(cues: readonly AssCue[], opts: AssOptions): string {
   ].join(',')
 
   const events = [...cues]
-    .filter((c) => c.text.trim() && c.end > c.start)
+    .filter((c) => c.text.trim() && c.end > c.start && assTime(c.end) !== assTime(c.start))
     .sort((a, b) => a.start - b.start)
-    .map(
-      (c) =>
-        `Dialogue: 0,${assTime(c.start)},${assTime(c.end)},Default,,0,0,0,,${escapeAssText(c.text)}`
-    )
+    .map((c) => {
+      const scale =
+        c.scaleX !== undefined && c.scaleX < 1 ? `{\\fscx${(c.scaleX * 100).toFixed(3)}}` : ''
+      return `Dialogue: 0,${assTime(c.start)},${assTime(c.end)},Default,,0,0,0,,${scale}${escapeAssText(c.text)}`
+    })
 
   return [
     '[Script Info]',
     `Title: ${(opts.title ?? 'BiliCut').replace(/[\r\n]/g, ' ')}`,
     'ScriptType: v4.00+',
-    'WrapStyle: 0',
+    'WrapStyle: 2',
     'ScaledBorderAndShadow: yes',
     'YCbCr Matrix: TV.709',
     `PlayResX: ${width}`,

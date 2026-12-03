@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { REFERENCE_HEIGHT, getPreset, type SubtitleStylePreset } from '@shared/styles'
 import { ALIGN_BOTTOM, ALIGN_TOP, cueIndexAt, formatTime } from '@shared/subtitle'
 import type { Project } from '@shared/types'
 import { previewUrl } from '@renderer/lib/media'
+import { measureSubtitleLayout } from '@renderer/lib/subtitleLayout'
 import { cn } from '@renderer/lib/utils'
 import { checkStopAt, clearStopAt, player, registerVideo, usePlayer } from '@renderer/stores/player'
 import { useEditor } from '@renderer/stores/subtitleEditor'
@@ -84,18 +85,24 @@ function useVideoRect(
 /** 字幕浮层：显示当前时间的中文，并且可以上下拖动改位置 */
 function SubtitleOverlay({
   rect,
+  natural,
   style,
   onStyleChange
 }: {
   rect: Rect
+  natural: { w: number; h: number }
   style: Style
   onStyleChange(s: Style): void
 }): React.JSX.Element {
   // 只有显示的文字变了才重新渲染，播放时不会每帧都渲染
   const cues = useEditor((s) => s.cues)
+  const words = useEditor((s) => s.words)
+  const lines = useMemo(
+    () => measureSubtitleLayout(cues, words ?? [], natural.w, natural.h, style.preset),
+    [cues, words, natural.w, natural.h, style.preset]
+  )
   const shown = usePlayer((p) => {
-    const i = cueIndexAt(cues, p.time)
-    return i >= 0 ? cues[i].zh : ''
+    return lines[cueIndexAt(lines, p.time)]
   })
 
   const [drag, setDrag] = useState<Style | null>(null)
@@ -153,18 +160,19 @@ function SubtitleOverlay({
         onPointerDown={onPointerDown}
         onPointerEnter={() => setHover(true)}
         className={cn(
-          'pointer-events-auto absolute left-1/2 max-w-[92%] -translate-x-1/2 cursor-ns-resize text-center whitespace-pre-wrap',
+          'pointer-events-auto absolute left-1/2 w-max -translate-x-1/2 cursor-ns-resize text-center whitespace-nowrap',
           !shown && 'opacity-60',
           (hover || drag) && 'outline outline-1 outline-dashed outline-white/70',
           !visible && 'invisible'
         )}
         style={{
           ...(top ? { top: offset } : { bottom: offset }),
-          ...overlayTextStyle(preset, scale)
+          ...overlayTextStyle(preset, scale),
+          scale: shown && shown.scaleX < 1 ? `${shown.scaleX} 1` : undefined
         }}
         title="上下拖动调整字幕位置"
       >
-        {shown || '字幕位置'}
+        {shown?.text ?? '字幕位置'}
       </div>
       {drag && (
         <div className="absolute top-2 left-2 rounded bg-black/70 px-2 py-1 text-xs text-white">
@@ -282,7 +290,12 @@ export function VideoPane({
           </div>
         )}
         {rect && (
-          <SubtitleOverlay rect={rect} style={project.style} onStyleChange={onStyleChange} />
+          <SubtitleOverlay
+            rect={rect}
+            natural={natural}
+            style={project.style}
+            onStyleChange={onStyleChange}
+          />
         )}
       </div>
       <Transport fallbackDuration={project.duration} />

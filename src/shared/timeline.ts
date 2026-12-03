@@ -72,14 +72,15 @@ export function mapTime(t: number, segments: readonly Range[]): number {
 export function remapCues<T extends Range>(
   cues: readonly T[],
   cuts: readonly Range[],
-  duration: number
+  duration: number,
+  minSpan = MIN_SPAN
 ): T[] {
   const segments = keptSegments(cuts, duration)
   const out: T[] = []
   for (const cue of cues) {
     const start = mapTime(Math.max(0, cue.start), segments)
     const end = mapTime(Math.min(duration, cue.end), segments)
-    if (end - start < MIN_SPAN) continue
+    if (end <= start || end - start < minSpan) continue
     out.push({ ...cue, start, end })
   }
   return out.sort((a, b) => a.start - b.start)

@@ -12,7 +12,7 @@ import { mkdir, readFile, rename, stat, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 import type { Project } from '@shared/project'
 import { getPreset } from '@shared/styles'
-import { parseCuesFile, type Cue } from '@shared/subtitle'
+import { parseCuesFile, type Cue, type Word } from '@shared/subtitle'
 import { keptSegments, normalizeCuts, remapCues } from '@shared/timeline'
 import { WS_FILES, type AppError, type ExportInspect, type Settings } from '@shared/types'
 import { buildAss } from './ass'
@@ -21,6 +21,8 @@ import { classifyError } from './errors'
 import { buildExportArgs, pickBitrate, type ExportPlan, type VideoEncoder } from './exportPlan'
 import { ProcessError, run } from './proc'
 import { getSettings } from './settings'
+import { measureSubtitleLayout } from './subtitleLayout'
+import { readWords } from './subtitles'
 import { taskQueue, type TaskContext } from './tasks'
 import { workspaces } from './workspaces'
 
@@ -31,6 +33,7 @@ interface Inputs {
   settings: Settings
   /** null = 没有字幕文件 */
   cues: Cue[] | null
+  words: Word[]
   subtitleError?: string
   fingerprint: string
 }
@@ -55,23 +58,27 @@ async function loadInputs(id: string): Promise<Inputs> {
   if (!project) throw new Error('工作区不存在')
   const settings = await getSettings()
   const { cues, error } = await readCues(id)
+  const words = cues?.some((cue) => cue.from !== undefined && cue.to !== undefined)
+    ? await readWords(id)
+    : []
 
   // 影响成片内容的输入都算进指纹；任何一项变了，已有的成片就过期了
   const fingerprint = createHash('sha1')
     .update(
       JSON.stringify({
-        v: 1,
+        v: 2,
         cuts: normalizeCuts(project.cuts, project.duration),
         style: project.style,
         preset: getPreset(project.style.preset),
-        cues: cues?.map((c) => [c.start, c.end, c.zh]) ?? null,
+        cues: cues?.map((c) => [c.start, c.end, c.zh, c.from, c.to]) ?? null,
+        words: words.map((word) => [word.i, word.start, word.end]),
         codec: settings.exportCodec,
         quality: settings.exportQuality
       })
     )
     .digest('hex')
 
-  return { project, settings, cues, subtitleError: error, fingerprint }
+  return { project, settings, cues, words, subtitleError: error, fingerprint }
 }
 
 export async function inspectExport(id: string): Promise<ExportInspect> {
@@ -273,7 +280,7 @@ async function runExport(
   report: Report
 ): Promise<void> {
   const startedAt = Date.now()
-  const { project, settings, cues, subtitleError, fingerprint } = await loadInputs(id)
+  const { project, settings, cues, words, subtitleError, fingerprint } = await loadInputs(id)
   if (subtitleError) throw new Error(`字幕文件格式不对：${subtitleError}`)
   const videoPath = await workspaces.file(id, WS_FILES.video)
   if (!existsSync(videoPath)) throw new Error('原片还没有下载完成')
@@ -287,22 +294,26 @@ async function runExport(
   const segments = keptSegments(cuts, duration)
   if (segments.length === 0) throw new Error('删除区间覆盖了整个视频，没有可以导出的内容')
   const outDuration = segments.reduce((sum, s) => sum + s.end - s.start, 0)
-  const remapped = cues
-    ? remapCues(
-        cues.filter((c) => c.zh.trim()),
-        cuts,
-        duration
-      )
-    : []
+  const lines = await measureSubtitleLayout(
+    cues ?? [],
+    words,
+    info.width,
+    info.height,
+    project.style.preset,
+    ctx.signal
+  )
+  const remapped = remapCues(lines, cuts, duration, 0)
 
   // 2. 生成 ASS
   await mkdir(outDir, { recursive: true })
   const assPath = join(outDir, 'final.ass')
   if (remapped.length > 0) {
-    const ass = buildAss(
-      remapped.map((c) => ({ start: c.start, end: c.end, text: c.zh })),
-      { width: info.width, height: info.height, style: project.style, title: project.title }
-    )
+    const ass = buildAss(remapped, {
+      width: info.width,
+      height: info.height,
+      style: project.style,
+      title: project.title
+    })
     await writeFile(assPath, ass, 'utf8')
   } else {
     await unlink(assPath).catch(() => {})
