@@ -19,7 +19,8 @@ const api: BiliCutApi = {
   settings: {
     get: () => ipcRenderer.invoke(IPC.getSettings),
     set: (patch) => ipcRenderer.invoke(IPC.setSettings, patch),
-    chooseWorkspaceRoot: () => ipcRenderer.invoke(IPC.chooseWorkspaceRoot)
+    chooseWorkspaceRoot: () => ipcRenderer.invoke(IPC.chooseWorkspaceRoot),
+    testLlm: () => ipcRenderer.invoke(IPC.testLlm)
   },
   workspaces: {
     list: () => ipcRenderer.invoke(IPC.listWorkspaces),
@@ -72,6 +73,19 @@ const api: BiliCutApi = {
     list: () => ipcRenderer.invoke(IPC.listTasks),
     cancel: (id) => ipcRenderer.invoke(IPC.cancelTask, id),
     onUpdate: (listener) => subscribe<TaskInfo>(IPC.taskUpdate, listener)
+  },
+  glossary: {
+    get: () => ipcRenderer.invoke(IPC.getGlossary),
+    set: (entries) => ipcRenderer.invoke(IPC.setGlossary, entries),
+    importCsv: () => ipcRenderer.invoke(IPC.importGlossaryCsv),
+    exportCsv: (entries) => ipcRenderer.invoke(IPC.exportGlossaryCsv, entries)
+  },
+  translate: {
+    overview: (id) => ipcRenderer.invoke(IPC.translateOverview, id),
+    start: (id) => ipcRenderer.invoke(IPC.translateStart, id),
+    reset: (id) => ipcRenderer.invoke(IPC.translateReset, id),
+    getCues: (id) => ipcRenderer.invoke(IPC.translateGetCues, id),
+    cancel: (id) => ipcRenderer.invoke(IPC.translateCancel, id)
   }
 }
 

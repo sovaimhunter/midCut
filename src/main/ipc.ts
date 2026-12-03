@@ -5,7 +5,7 @@ import { CueSchema, VersionSourceSchema } from '@shared/subtitle'
 import { ProjectSchema } from '@shared/project'
 import { completeCut, fetchSponsorBlock, getPeaks, setCuts } from './cut'
 import { cancelExport, inspectExport, startExport } from './export'
-import { IPC, type Cut, type Settings, type UploadDraft, type WorkspaceEvent } from '@shared/types'
+import { IPC, type Cut, type SettingsPatch, type UploadDraft, type WorkspaceEvent } from '@shared/types'
 import { listAccounts, pollLogin, removeAccount, startLogin } from './accounts'
 import { getSettings, setSettings } from './settings'
 import { createWorkspace, pauseSource, startSource } from './source'
@@ -38,6 +38,7 @@ function broadcast(channel: string, payload: unknown): void {
     win.webContents.send(channel, payload)
   }
 }
+import { cancelTranslate, registerTranslateIpc } from './ipc-translate'
 
 export function registerIpc(): void {
   // ---------- 系统 ----------
@@ -53,7 +54,7 @@ export function registerIpc(): void {
 
   // ---------- 设置 ----------
   ipcMain.handle(IPC.getSettings, () => getSettings())
-  ipcMain.handle(IPC.setSettings, async (_e, patch: Partial<Settings>) => {
+  ipcMain.handle(IPC.setSettings, async (_e, patch: SettingsPatch) => {
     const before = await getSettings()
     const after = await setSettings(patch)
     if (after.cookiesFromBrowser !== before.cookiesFromBrowser) await clearCookieCache()
@@ -85,6 +86,7 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.removeWorkspace, async (_e, id: string) => {
     // 先停掉这个工作区的任务，等子进程退出后再移到废纸篓
     await pauseSource(id).catch(() => {})
+    await cancelTranslate(id).catch(() => {})
     await cancelExport(id).catch(() => {})
     await cancelUpload(id).catch(() => {})
     const dir = await workspaces.dir(id)
@@ -150,6 +152,8 @@ export function registerIpc(): void {
   // ---------- 任务 ----------
   ipcMain.handle(IPC.listTasks, () => taskQueue.list())
   ipcMain.handle(IPC.cancelTask, (_e, id: string) => taskQueue.cancel(id))
+
+  registerTranslateIpc()
 
   // 任务变化广播给所有窗口
   taskQueue.on('update', (task) => broadcast(IPC.taskUpdate, task))

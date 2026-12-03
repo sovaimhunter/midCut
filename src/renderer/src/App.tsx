@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { LayoutGrid, Settings } from 'lucide-react'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
+import { useSettings } from '@renderer/stores/settings'
 import { initTaskSync } from '@renderer/stores/tasks'
 import { initWorkspaceSync } from '@renderer/stores/workspaces'
 import { SettingsPage } from '@renderer/pages/SettingsPage'
@@ -19,6 +20,9 @@ function App(): React.JSX.Element {
 
   useEffect(() => initTaskSync(), [])
   useEffect(() => initWorkspaceSync(), [])
+  useEffect(() => {
+    void useSettings.getState().load()
+  }, [])
 
   // 工作区详情页属于「工作区」这一项
   const current = route.page === 'workspace' ? 'workspaces' : route.page

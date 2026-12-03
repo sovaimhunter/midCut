@@ -42,6 +42,7 @@ import {
 import { cn } from '@renderer/lib/utils'
 import { player } from '@renderer/stores/player'
 import { useEditor } from '@renderer/stores/subtitleEditor'
+import { useSettings } from '@renderer/stores/settings'
 
 const SHORTCUTS: [string, string][] = [
   ['↑ / ↓', '切换行（按住 Shift 多选）'],
@@ -137,7 +138,8 @@ export function SubtitleStep({ project }: { project: Project }): React.JSX.Eleme
   const canUndo = useEditor((s) => s.undoStack.length > 0)
   const canRedo = useEditor((s) => s.redoStack.length > 0)
   const selectedCount = useEditor((s) => s.selected.size)
-  const [maxChars, setMaxChars] = useState(DEFAULT_VALIDATION.maxChars)
+  // 字数上限和翻译断句共用「设置 → 翻译」里的值
+  const maxChars = useSettings((s) => s.settings?.translate.maxChars ?? DEFAULT_VALIDATION.maxChars)
   const [finding, setFinding] = useState(false)
   const [hits, setHits] = useState<Set<string>>(new Set())
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -152,10 +154,6 @@ export function SubtitleStep({ project }: { project: Project }): React.JSX.Eleme
       player.pause()
     }
   }, [project.id])
-
-  useEffect(() => {
-    void window.api.settings.get().then((s) => setMaxChars(s.maxChars))
-  }, [])
 
   // 提示几秒后自动消失
   useEffect(() => {

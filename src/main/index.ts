@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { resumeExports } from './export'
+import { resumeTranslations } from './ipc-translate'
 import { registerIpc } from './ipc'
 import { handleMediaProtocol, registerMediaScheme } from './media'
 import { resumeInterrupted } from './source'
@@ -57,6 +58,8 @@ app.whenReady().then(() => {
 
   // 上次没跑完的下载自动继续
   resumeInterrupted().catch((err) => console.error('[resume]', err))
+  // 上次没翻完的接着翻（已完成的批次会跳过）
+  resumeTranslations().catch((err) => console.error('[resume translate]', err))
   // 上次没导出完的从头重跑
   resumeExports().catch((err) => console.error('[resume export]', err))
   // 上次没传完的投稿不能续传，标成中断

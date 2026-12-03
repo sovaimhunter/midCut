@@ -15,9 +15,13 @@ import {
   type ExportQuality,
   type FfmpegCapabilities,
   type Settings,
+  type SettingsPatch,
   type ToolsReport
 } from '@shared/types'
 import { AccountsCard } from '@renderer/components/AccountsCard'
+import { GlossaryCard } from '@renderer/components/settings/GlossaryCard'
+import { LlmCard } from '@renderer/components/settings/LlmCard'
+import { TranslateSettingsCard } from '@renderer/components/settings/TranslateSettingsCard'
 import { Button } from '@renderer/components/ui/button'
 import { Input } from '@renderer/components/ui/input'
 import {
@@ -27,6 +31,7 @@ import {
   CardHeader,
   CardTitle
 } from '@renderer/components/ui/card'
+import { useSettings as useSettingsStore } from '@renderer/stores/settings'
 import { useTasks } from '@renderer/stores/tasks'
 import { reloadWorkspaces } from '@renderer/stores/workspaces'
 
@@ -38,12 +43,11 @@ const BROWSER_LABELS: Record<CookieBrowser, string> = {
   brave: 'Brave'
 }
 
+/** 设置缓存在全局 store 里（App 启动时加载），各张卡片共用 */
 function useSettings(): [Settings | null, (s: Settings) => void] {
-  const [settings, setSettings] = useState<Settings | null>(null)
-  useEffect(() => {
-    void window.api.settings.get().then(setSettings)
-  }, [])
-  return [settings, setSettings]
+  const settings = useSettingsStore((s) => s.settings)
+  const replace = useSettingsStore((s) => s.replace)
+  return [settings, replace]
 }
 
 function WorkspaceRootCard(): React.JSX.Element {
@@ -90,7 +94,7 @@ function WorkspaceRootCard(): React.JSX.Element {
 function DownloadCard(): React.JSX.Element {
   const [settings, setSettings] = useSettings()
   const [proxy, setProxy] = useState<string | null>(null)
-  const save = async (patch: Partial<Settings>): Promise<void> => {
+  const save = async (patch: SettingsPatch): Promise<void> => {
     setSettings(await window.api.settings.set(patch))
   }
   const proxyValue = proxy ?? settings?.proxy ?? ''
@@ -156,40 +160,9 @@ function DownloadCard(): React.JSX.Element {
   )
 }
 
-/** 字幕：单条字数上限（翻译断句和校对提示共用；M3 合并后挪到「翻译」设置里） */
-function SubtitleCard(): React.JSX.Element {
-  const [settings, setSettings] = useSettings()
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>字幕</CardTitle>
-        <CardDescription>校对时超过上限的字幕会标黄提示，不影响保存</CardDescription>
-      </CardHeader>
-      <CardContent className="text-sm">
-        <label className="flex items-center gap-2">
-          <span className="font-medium">单条中文字数上限</span>
-          <Input
-            type="number"
-            min={5}
-            max={60}
-            className="w-20"
-            value={settings?.maxChars ?? 20}
-            disabled={!settings}
-            onChange={async (e) => {
-              const n = Math.round(Number(e.target.value))
-              if (n >= 5 && n <= 60) setSettings(await window.api.settings.set({ maxChars: n }))
-            }}
-          />
-          <span className="text-muted-foreground">字</span>
-        </label>
-      </CardContent>
-    </Card>
-  )
-}
-
 function ExportCard(): React.JSX.Element {
   const [settings, setSettings] = useSettings()
-  const save = async (patch: Partial<Settings>): Promise<void> => {
+  const save = async (patch: SettingsPatch): Promise<void> => {
     setSettings(await window.api.settings.set(patch))
   }
   return (
@@ -377,7 +350,9 @@ export function SettingsPage(): React.JSX.Element {
       <h1 className="text-xl font-semibold">设置</h1>
       <WorkspaceRootCard />
       <DownloadCard />
-      <SubtitleCard />
+      <LlmCard />
+      <TranslateSettingsCard />
+      <GlossaryCard />
       <ExportCard />
       <AccountsCard />
       <ToolsCard />

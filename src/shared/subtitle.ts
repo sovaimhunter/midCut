@@ -511,3 +511,65 @@ export function applyReplace(cues: Cue[], hits: ReplaceHit[]): Cue[] {
     return after === undefined || after === c.zh ? c : { ...c, zh: after, edited: mark(c, 'zh') }
   })
 }
+
+// ---------- 翻译（M3） ----------
+
+/** subtitles/words.json：去重后的逐词序列 */
+export interface WordsFile {
+  version: 1
+  /** auto：自动字幕，有逐词时间戳；manual：人工字幕，按 cue 粒度（一整个 cue 当成一个「词」） */
+  kind: 'auto' | 'manual'
+  words: Word[]
+}
+
+/** subtitles/current.json */
+export interface CuesFile {
+  version: 1
+  cues: Cue[]
+}
+
+export interface GlossaryEntry {
+  en: string
+  zh: string
+  note?: string
+}
+
+export interface LlmTestResult {
+  ok: boolean
+  /** 模型能不能调用工具（字幕助手需要） */
+  toolCalling: boolean
+  latencyMs?: number
+  message: string
+}
+
+/** 某个工作区翻译步骤的概况，给界面显示用 */
+export interface TranslateOverview {
+  /** 有没有找到 source/subs.en.vtt */
+  hasVtt: boolean
+  kind?: WordsFile['kind']
+  wordCount?: number
+  /** 已完成 / 总批次（有中间进度时） */
+  batchesDone?: number
+  batchesTotal?: number
+  /** current.json 是否存在 */
+  hasCues: boolean
+  cueCount?: number
+}
+
+/** 翻译结果页的校验提示（不阻止保存，只标黄） */
+export type CueWarning = 'tooLong' | 'tooLongDuration' | 'tooShort' | 'overlap' | 'emptyZh'
+
+export function cueWarnings(
+  cue: Cue,
+  next: Cue | undefined,
+  s: { maxChars: number; maxDuration: number }
+): CueWarning[] {
+  const w: CueWarning[] = []
+  if (!cue.zh.trim()) w.push('emptyZh')
+  if ([...cue.zh].length > s.maxChars) w.push('tooLong')
+  const dur = cue.end - cue.start
+  if (dur > s.maxDuration + 0.5) w.push('tooLongDuration')
+  if (dur < 0.3) w.push('tooShort')
+  if (next && next.start < cue.end - 0.001) w.push('overlap')
+  return w
+}

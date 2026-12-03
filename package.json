@@ -16,11 +16,14 @@
     "postinstall": "install-electron && electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:mac": "npm run build && electron-builder --mac --arm64",
-    "fetch-bin": "node scripts/fetch-binaries.mjs"
+    "fetch-bin": "node scripts/fetch-binaries.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.98",
     "@electron-toolkit/utils": "^4.0.0",
     "@tanstack/react-virtual": "^3.14.31",
+    "ai": "^7.0.188",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.87.0",
@@ -52,7 +55,8 @@
     "react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "vite": "^8.3.4"
+    "vite": "^8.3.4",
+    "vitest": "^5.1.2"
   },
   "productName": "BiliCut",
   "private": true

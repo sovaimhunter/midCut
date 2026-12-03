@@ -7,6 +7,7 @@ import { CutStep } from '@renderer/components/CutStep'
 import { ExportStep } from '@renderer/components/ExportStep'
 import { SourceStep } from '@renderer/components/SourceStep'
 import { SubtitleStep } from '@renderer/components/SubtitleStep'
+import { TranslatePanel } from '@renderer/components/translate/TranslatePanel'
 import { UploadStep } from '@renderer/components/UploadStep'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
@@ -20,7 +21,16 @@ const STEPS: { id: StepId; label: string; available(p: Project): true | string }
     label: '剪辑',
     available: (p) => p.source.hasPreview || '素材下载完成后才能剪辑'
   },
-  { id: 'translate', label: '翻译', available: () => '即将推出' },
+  {
+    id: 'translate',
+    label: '翻译',
+    available: (p) =>
+      p.source.subs
+        ? true
+        : p.source.subs === null
+          ? '这个视频没有英文字幕'
+          : '英文字幕下载完成后才能翻译'
+  },
   { id: 'subtitle', label: '字幕', available: () => true },
   { id: 'export', label: '导出', available: () => true },
   { id: 'upload', label: '投稿', available: () => true }
@@ -153,11 +163,12 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
         <section
           className={cn(
             'min-w-0 flex-1',
-            step === 'subtitle' ? 'overflow-hidden' : 'overflow-y-auto'
+            step === 'subtitle' || step === 'translate' ? 'overflow-hidden' : 'overflow-y-auto'
           )}
         >
           {step === 'source' && <SourceStep project={project} />}
           {step === 'cut' && <CutStep project={project} />}
+          {step === 'translate' && <TranslatePanel key={project.id} workspaceId={project.id} />}
           {step === 'subtitle' && <SubtitleStep project={project} />}
           {step === 'export' && <ExportStep project={project} />}
           {step === 'upload' && <UploadStep project={project} />}

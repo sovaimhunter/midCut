@@ -5,8 +5,16 @@
 import type { Cut, Project, UploadDraft } from './project'
 
 export type { Cut, Project, SourceInfo, SponsorBlockState, StepId, StepState } from './project'
-import type { Cue, SubtitleBundle, VersionInfo, VersionSource } from './subtitle'
 export type { ExportResult, UploadDraft } from './project'
+import type {
+  Cue,
+  GlossaryEntry,
+  LlmTestResult,
+  SubtitleBundle,
+  TranslateOverview,
+  VersionInfo,
+  VersionSource
+} from './subtitle'
 
 // ---------- 外部程序 ----------
 
@@ -84,12 +92,46 @@ export interface Settings {
   cookiesFromBrowser: CookieBrowser | ''
   /** yt-dlp --proxy；空 = 跟随系统代理 */
   proxy: string
-  /** 单条中文字幕的字数上限（翻译断句和校对提示共用） */
-  maxChars: number
   /** 导出编码器：hevc_videotoolbox（默认，文件小）或 h264_videotoolbox（兼容性好） */
   exportCodec: ExportCodec
   /** 码率策略：standard = 按分辨率和原片估算；high = 再提高 50% */
   exportQuality: ExportQuality
+  /** LLM（翻译和字幕助手共用） */
+  llm: LlmSettings
+  /** 翻译；maxChars 同时用于字幕校对的超长提示 */
+  translate: TranslateSettings
+}
+
+/** 渲染进程提交的设置修改；llm.apiKey 不传表示不改，传空字符串表示清除 */
+export type SettingsPatch = Partial<Omit<Settings, 'llm' | 'translate'>> & {
+  llm?: Partial<Omit<LlmSettings, 'hasApiKey'>> & { apiKey?: string }
+  translate?: Partial<TranslateSettings>
+}
+
+export interface LlmSettings {
+  /** OpenAI 兼容接口地址 */
+  baseURL: string
+  model: string
+  /** 渲染进程拿不到明文 Key，只知道有没有配置 */
+  hasApiKey: boolean
+}
+
+export interface TranslateSettings {
+  /** 用户自定义的翻译要求，追加在默认 Prompt 后面 */
+  customPrompt: string
+  /** 单条中文字数上限 */
+  maxChars: number
+  /** 单条时长上限（秒） */
+  maxDuration: number
+  /** 同时翻译几批 */
+  concurrency: number
+}
+
+export const DEFAULT_TRANSLATE_SETTINGS: TranslateSettings = {
+  customPrompt: '',
+  maxChars: 20,
+  maxDuration: 6,
+  concurrency: 3
 }
 
 export const EXPORT_CODECS = ['hevc', 'h264'] as const
@@ -244,9 +286,11 @@ export interface BiliCutApi {
   }
   settings: {
     get(): Promise<Settings>
-    set(patch: Partial<Settings>): Promise<Settings>
+    set(patch: SettingsPatch): Promise<Settings>
     /** 弹出目录选择框修改工作区根目录；取消时返回 null */
     chooseWorkspaceRoot(): Promise<Settings | null>
+    /** 测试 LLM 连接，同时检查是否支持工具调用 */
+    testLlm(): Promise<LlmTestResult>
   }
   workspaces: {
     list(): Promise<Project[]>
@@ -323,6 +367,24 @@ export interface BiliCutApi {
     /** 订阅任务变化，返回取消订阅函数 */
     onUpdate(listener: (task: TaskInfo) => void): () => void
   }
+  glossary: {
+    get(): Promise<GlossaryEntry[]>
+    set(entries: GlossaryEntry[]): Promise<GlossaryEntry[]>
+    /** 弹出文件选择框读 CSV；用户取消时返回 null */
+    importCsv(): Promise<GlossaryEntry[] | null>
+    /** 弹出保存框写 CSV；返回保存路径，取消时返回 null */
+    exportCsv(entries: GlossaryEntry[]): Promise<string | null>
+  }
+  translate: {
+    overview(id: string): Promise<TranslateOverview>
+    /** 开始或继续翻译（已完成的批次会跳过） */
+    start(id: string): Promise<void>
+    /** 清掉翻译进度，然后从头翻（会覆盖现有字幕） */
+    reset(id: string): Promise<void>
+    getCues(id: string): Promise<Cue[] | null>
+    /** 停止翻译（已完成的批次保留，下次接着翻） */
+    cancel(id: string): Promise<void>
+  }
 }
 
 /** IPC 通道名，集中定义防止拼错 */
@@ -369,5 +431,15 @@ export const IPC = {
   chooseCover: 'upload:chooseCover',
   captureCover: 'upload:captureCover',
   startUpload: 'upload:start',
-  cancelUpload: 'upload:cancel'
+  cancelUpload: 'upload:cancel',
+  testLlm: 'settings:testLlm',
+  getGlossary: 'glossary:get',
+  setGlossary: 'glossary:set',
+  importGlossaryCsv: 'glossary:importCsv',
+  exportGlossaryCsv: 'glossary:exportCsv',
+  translateOverview: 'translate:overview',
+  translateStart: 'translate:start',
+  translateReset: 'translate:reset',
+  translateGetCues: 'translate:getCues',
+  translateCancel: 'translate:cancel'
 } as const
