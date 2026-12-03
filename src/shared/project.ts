@@ -51,6 +51,32 @@ export const SourceInfoSchema = z.object({
 })
 export type SourceInfo = z.infer<typeof SourceInfoSchema>
 
+/** SponsorBlock 的片段类别（只取和「广告」相关的几类） */
+export const SPONSOR_CATEGORIES = ['sponsor', 'selfpromo', 'interaction'] as const
+export type SponsorCategory = (typeof SPONSOR_CATEGORIES)[number]
+
+/** ② 剪辑：一个删除区间，时间以原片为准（秒） */
+export const CutSchema = z.object({
+  /** 渲染进程用来对应时间轴上的色块；老数据没有就自动补 */
+  id: z.string().default(() => globalThis.crypto.randomUUID().slice(0, 8)),
+  start: z.number(),
+  end: z.number(),
+  origin: z.enum(['sponsorblock', 'manual']),
+  /** SponsorBlock 的类别；手动添加的没有 */
+  category: z.string().optional()
+})
+export type Cut = z.infer<typeof CutSchema>
+
+/** SponsorBlock 查询结果，用来判断是否已经预填过 */
+export const SponsorBlockStateSchema = z.object({
+  fetchedAt: z.string(),
+  /** 查到的片段数（0 = 没有人标过） */
+  found: z.number(),
+  /** 查询失败时的提示；成功时为空 */
+  error: z.string().optional()
+})
+export type SponsorBlockState = z.infer<typeof SponsorBlockStateSchema>
+
 export const ProjectSchema = z.object({
   /** = 工作区目录名 */
   id: z.string(),
@@ -83,15 +109,9 @@ export const ProjectSchema = z.object({
 
   source: SourceInfoSchema.default(() => ({ hasCover: false, hasVideo: false, hasPreview: false })),
 
-  cuts: z
-    .array(
-      z.object({
-        start: z.number(),
-        end: z.number(),
-        origin: z.enum(['sponsorblock', 'manual'])
-      })
-    )
-    .default(() => []),
+  cuts: z.array(CutSchema).default(() => []),
+  /** 没有这个字段 = 还没查过 SponsorBlock，进入剪辑页时自动预填一次 */
+  sponsorBlock: SponsorBlockStateSchema.optional(),
   style: z
     .object({ preset: z.string(), marginV: z.number(), alignment: z.number() })
     .default(() => ({ preset: 'default', marginV: 60, alignment: 2 })),

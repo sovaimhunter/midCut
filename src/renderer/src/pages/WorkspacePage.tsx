@@ -3,18 +3,24 @@ import { ArrowLeft, Check, FolderOpen, Loader2, Trash2, TriangleAlert } from 'lu
 import type { Project, StepId, StepState } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
+import { CutStep } from '@renderer/components/CutStep'
 import { SourceStep } from '@renderer/components/SourceStep'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
 import { useWorkspaces } from '@renderer/stores/workspaces'
 
-const STEPS: { id: StepId; label: string; ready: boolean }[] = [
-  { id: 'source', label: '素材', ready: true },
-  { id: 'cut', label: '剪辑', ready: false },
-  { id: 'translate', label: '翻译', ready: false },
-  { id: 'subtitle', label: '字幕', ready: false },
-  { id: 'export', label: '导出', ready: false },
-  { id: 'upload', label: '投稿', ready: false }
+/** available：这一步现在能不能点进去；返回字符串 = 不能，字符串是原因 */
+const STEPS: { id: StepId; label: string; available(p: Project): true | string }[] = [
+  { id: 'source', label: '素材', available: () => true },
+  {
+    id: 'cut',
+    label: '剪辑',
+    available: (p) => p.source.hasPreview || '素材下载完成后才能剪辑'
+  },
+  { id: 'translate', label: '翻译', available: () => '即将推出' },
+  { id: 'subtitle', label: '字幕', available: () => '即将推出' },
+  { id: 'export', label: '导出', available: () => '即将推出' },
+  { id: 'upload', label: '投稿', available: () => '即将推出' }
 ]
 
 function StepBadge({ state, index }: { state: StepState; index: number }): React.JSX.Element {
@@ -122,24 +128,28 @@ export function WorkspacePage({ id }: { id: string }): React.JSX.Element {
       </header>
       <div className="flex min-h-0 flex-1">
         <nav className="flex w-36 shrink-0 flex-col gap-1 border-r p-3">
-          {STEPS.map((s, i) => (
-            <button
-              key={s.id}
-              disabled={!s.ready}
-              onClick={() => setStep(s.id)}
-              title={s.ready ? undefined : '即将推出'}
-              className={cn(
-                'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors disabled:opacity-40',
-                step === s.id ? 'bg-accent font-medium' : 'hover:bg-accent/60'
-              )}
-            >
-              <StepBadge state={project.steps[s.id]} index={i} />
-              {s.label}
-            </button>
-          ))}
+          {STEPS.map((s, i) => {
+            const available = s.available(project)
+            return (
+              <button
+                key={s.id}
+                disabled={available !== true}
+                onClick={() => setStep(s.id)}
+                title={available === true ? undefined : available}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors disabled:opacity-40',
+                  step === s.id ? 'bg-accent font-medium' : 'hover:bg-accent/60'
+                )}
+              >
+                <StepBadge state={project.steps[s.id]} index={i} />
+                {s.label}
+              </button>
+            )
+          })}
         </nav>
         <section className="min-w-0 flex-1 overflow-y-auto">
           {step === 'source' && <SourceStep project={project} />}
+          {step === 'cut' && <CutStep project={project} />}
         </section>
       </div>
       <DeleteDialog project={project} open={deleting} onClose={() => setDeleting(false)} />

@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
-import { IPC, type Settings, type WorkspaceEvent } from '@shared/types'
+import { IPC, type Cut, type Settings, type WorkspaceEvent } from '@shared/types'
+import { completeCut, fetchSponsorBlock, getPeaks, setCuts } from './cut'
 import { getSettings, setSettings } from './settings'
 import { createWorkspace, pauseSource, startSource } from './source'
 import { checkTools, encodeSelfTest } from './system'
@@ -66,6 +67,12 @@ export function registerIpc(): void {
   })
 
   workspaces.on('update', (e: WorkspaceEvent) => broadcast(IPC.workspaceUpdate, e))
+
+  // ---------- 剪辑 ----------
+  ipcMain.handle(IPC.getPeaks, (_e, id: string) => getPeaks(id))
+  ipcMain.handle(IPC.setCuts, (_e, id: string, cuts: Cut[]) => setCuts(id, cuts))
+  ipcMain.handle(IPC.fetchSponsorBlock, (_e, id: string) => fetchSponsorBlock(id))
+  ipcMain.handle(IPC.completeCut, (_e, id: string) => completeCut(id))
 
   // ---------- 任务 ----------
   ipcMain.handle(IPC.listTasks, () => taskQueue.list())

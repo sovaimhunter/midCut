@@ -31,6 +31,12 @@ const api: BiliCutApi = {
     openFolder: (id) => ipcRenderer.invoke(IPC.openWorkspaceFolder, id),
     onUpdate: (listener) => subscribe<WorkspaceEvent>(IPC.workspaceUpdate, listener)
   },
+  cut: {
+    getPeaks: (id) => ipcRenderer.invoke(IPC.getPeaks, id),
+    setCuts: (id, cuts) => ipcRenderer.invoke(IPC.setCuts, id, cuts),
+    fetchSponsorBlock: (id) => ipcRenderer.invoke(IPC.fetchSponsorBlock, id),
+    complete: (id) => ipcRenderer.invoke(IPC.completeCut, id)
+  },
   tasks: {
     list: () => ipcRenderer.invoke(IPC.listTasks),
     cancel: (id) => ipcRenderer.invoke(IPC.cancelTask, id),
