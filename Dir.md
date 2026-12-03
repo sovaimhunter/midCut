@@ -1,6 +1,6 @@
 # Dir.md — 代码结构总览
 
-> 更新于 2026-12-03 · 阶段：**M2 剪辑**（electron-vite + React 19 + TS + Tailwind v4 / shadcn 风格 UI）
+> 更新于 2026-12-03 · 阶段：**M1–M7 已合并**（electron-vite + React 19 + TS + Tailwind v4 / shadcn 风格 UI）
 > 需求与技术方案以 [docs/方案.md](docs/方案.md) 为准；本文只描述「现在代码里有什么」。
 
 ## 一句话架构
@@ -136,9 +136,8 @@ bilibili-Cut/
 | `src/renderer/src/components/CutStep.tsx`     | ② 剪辑页：视频预览、播放控制、「预览成片」（播放时逐帧跳过删除区间）、I/O 标记起止、缩放、区间列表（时间输入框、用播放位置作为起止、跳到、删掉）、SponsorBlock 状态和重新查询、原片/删除/成片时长、确认剪辑。本地先改、300 ms 后按顺序保存。快捷键：空格、←/→（Shift 5 秒）、I、O、Delete、Esc。                                                                                          |
 | `src/renderer/src/components/CutTimeline.tsx` | wavesurfer.js v7 波形时间轴（预计算峰值 + 绑定 `<video>`），Regions 插件：空白处拖动新建、拖边缘改起止、拖中间平移；Timeline 刻度。                                                                                                                                                                                                                                                       |
 | `src/renderer/src/lib/time.ts`                | `formatTime`（`3:12.4`）/`parseTime`（`3:12.4`、`1:02:03`、`192.4`）。                                                                                                                                                                                                                                                                                                                    |
-## M4 新增（字幕编辑）
 
-> M4 基于 M1 工作树当时未提交的代码开发（M1–M3 分支尚未提交）。
+## M4 新增（字幕编辑）
 
 | 文件                                           | 功能                                                                                                                                                                                                                                                                                                      |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -150,35 +149,26 @@ bilibili-Cut/
 | `src/renderer/src/lib/subtitleActions.ts`      | 工具栏和快捷键共用的编辑操作。                                                                                                                                                                                                                                                                            |
 | `src/renderer/src/components/SubtitleStep.tsx` | ④ 字幕页：工具栏、快捷键、样式/位置、空状态、完成校对。                                                                                                                                                                                                                                                   |
 | `src/renderer/src/components/subtitle/*`       | `VideoPane`（视频 + 可拖动字幕浮层）、`CueTable`（虚拟滚动表格 + 行内编辑）、`CueTrack`（字幕块轨道：拖边缘/平移/吸附/缩放，标出删除区间）、`FindReplace`、`HistoryDialog`。                                                                                                                              |
-| `src/renderer/src/pages/SettingsPage.tsx`      | 新增「字幕」卡：单条中文字数上限（`settings.maxChars`）。                                                                                                                                                                                                                                                 |
+| `src/renderer/src/pages/SettingsPage.tsx`      | 字幕超长提示的上限用「设置 → 翻译」里的 `translate.maxChars`（和翻译断句共用）。                                                                                                                                                                                                                          |
 
 ## M7 新增（投稿）
 
-| 文件 | 功能 |
-| --- | --- |
-| `src/shared/project.ts` | 新增 `UploadDraftSchema`（账号、标题、分区、标签、简介、自制/转载、来源、封面、定时发布）；`Project` 加 `upload`、`uploadedAt`。 |
-| `src/shared/upload.ts` | 投稿规则：`UPLOAD_LIMITS`（标题 80、简介 2000、标签 ≤12 个且每个 ≤20 字、定时 2 小时–15 天）、`validateDraft()`、`splitTags()`、默认分区 171（电子竞技）。 |
-| `src/shared/types.ts` | 新增 `BiliAccount`、`QrLoginStart/Poll`、`BiliCategory`、`UploadPrefs`、`UploadPrep`、`WS_FILES.final/uploadCover`、`accounts.*`/`upload.*` API 和 IPC 通道。 |
-| `src/main/bili.ts` | 直连 B 站接口（Node fetch，不走 YouTube 代理）：TV 端扫码登录（签名同 biliup）、`nav` 读昵称头像/判断登录有效、创作中心分区树，拉不到时用内置常用分区。 |
-| `src/main/accounts.ts` | 账号存储 `userData/accounts/`：`<mid>.json`（biliup cookies，权限 600）、`<mid>.avatar.jpg`、`index.json`（昵称等）；扫码登录、列表（可联网检查登录状态）、删除。 |
-| `src/main/biliup.ts` | 纯函数：拼 biliup 参数（统一 `--key=value`）、解析进度 / BV 号 / B 站错误信息、去 ANSI。 |
-| `src/main/upload.ts` | ⑥ 投稿：草稿保存、偏好（上次的账号/分区/标签，`userData/upload-prefs.json`）、封面（选图片或从原片截帧 → `upload/cover.jpg`）、`upload` 任务（提交前校验、先检查登录、`script` 伪终端跑 biliup 拿进度、成功写 BV 号）、取消、启动时把中断的上传标成错误。 |
-| `src/main/errors.ts` | `classifyError` 可传规则集；新增 `BILIUP_RULES`。 |
-| `src/renderer/src/components/UploadStep.tsx` | ⑥ 投稿页：头像切换账号、成片检查（导出过期时提醒）、表单（自动保存草稿）、封面面板（换图片 / 从视频截取 / 用原封面）、提交和进度、取消、错误、成功（BV 号和链接）、重复投稿确认。 |
-| `src/renderer/src/components/LoginDialog.tsx` | 扫码登录弹窗：二维码、已扫码待确认、过期刷新、成功。 |
-| `src/renderer/src/components/AccountsCard.tsx` / `AccountAvatar.tsx` | 设置页的 B 站账号卡（添加、删除、过期提示）；头像。 |
-| `src/renderer/src/stores/accounts.ts` | 账号仓库。 |
+| 文件                                                                 | 功能                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/project.ts`                                              | 新增 `UploadDraftSchema`（账号、标题、分区、标签、简介、自制/转载、来源、封面、定时发布）；`Project` 加 `upload`、`uploadedAt`。                                                                                                                          |
+| `src/shared/upload.ts`                                               | 投稿规则：`UPLOAD_LIMITS`（标题 80、简介 2000、标签 ≤12 个且每个 ≤20 字、定时 2 小时–15 天）、`validateDraft()`、`splitTags()`、默认分区 171（电子竞技）。                                                                                                |
+| `src/shared/types.ts`                                                | 新增 `BiliAccount`、`QrLoginStart/Poll`、`BiliCategory`、`UploadPrefs`、`UploadPrep`、`WS_FILES.final/uploadCover`、`accounts.*`/`upload.*` API 和 IPC 通道。                                                                                             |
+| `src/main/bili.ts`                                                   | 直连 B 站接口（Node fetch，不走 YouTube 代理）：TV 端扫码登录（签名同 biliup）、`nav` 读昵称头像/判断登录有效、创作中心分区树，拉不到时用内置常用分区。                                                                                                   |
+| `src/main/accounts.ts`                                               | 账号存储 `userData/accounts/`：`<mid>.json`（biliup cookies，权限 600）、`<mid>.avatar.jpg`、`index.json`（昵称等）；扫码登录、列表（可联网检查登录状态）、删除。                                                                                         |
+| `src/main/biliup.ts`                                                 | 纯函数：拼 biliup 参数（统一 `--key=value`）、解析进度 / BV 号 / B 站错误信息、去 ANSI。                                                                                                                                                                  |
+| `src/main/upload.ts`                                                 | ⑥ 投稿：草稿保存、偏好（上次的账号/分区/标签，`userData/upload-prefs.json`）、封面（选图片或从原片截帧 → `upload/cover.jpg`）、`upload` 任务（提交前校验、先检查登录、`script` 伪终端跑 biliup 拿进度、成功写 BV 号）、取消、启动时把中断的上传标成错误。 |
+| `src/main/errors.ts`                                                 | `classifyError` 可传规则集；新增 `BILIUP_RULES`。                                                                                                                                                                                                         |
+| `src/renderer/src/components/UploadStep.tsx`                         | ⑥ 投稿页：头像切换账号、成片检查（导出过期时提醒）、表单（自动保存草稿）、封面面板（换图片 / 从视频截取 / 用原封面）、提交和进度、取消、错误、成功（BV 号和链接）、重复投稿确认。                                                                         |
+| `src/renderer/src/components/LoginDialog.tsx`                        | 扫码登录弹窗：二维码、已扫码待确认、过期刷新、成功。                                                                                                                                                                                                      |
+| `src/renderer/src/components/AccountsCard.tsx` / `AccountAvatar.tsx` | 设置页的 B 站账号卡（添加、删除、过期提示）；头像。                                                                                                                                                                                                       |
+| `src/renderer/src/stores/accounts.ts`                                | 账号仓库。                                                                                                                                                                                                                                                |
 
-## 现状与下一步
-
-- 已有：构建/打包链路、外部程序下载与路径解析、子进程封装、类型化 IPC、TaskQueue、设置页验收界面。
-- 已有（M1）：工作区列表/新建/删除、元数据、封面、英文 VTT、原片下载、预览代理、暂停/继续、断点恢复、错误归类。
-- 已有（M2）：波形时间轴、删除区间增删改、SponsorBlock 预填、成片时长、预览成片。
-- 已有（M4）：字幕校对页（手动编辑全套、轨道拖动、快捷键、校验、撤销重做、版本历史、样式和位置）。
-- 未有：翻译、智能体、导出、投稿——对应方案 M3、M5–M7；yt-dlp 应用内更新。
-- 未有：剪辑、翻译、字幕编辑、智能体、导出、投稿——对应方案 M2–M7；yt-dlp 应用内更新。
-
-### M6 导出
+## M6 新增（导出）
 
 | 文件                                         | 功能                                                                                                                                           |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -189,23 +179,46 @@ bilibili-Cut/
 | `src/main/exportPlan.ts`                     | 拼 ffmpeg 参数：trim/atrim + concat、subtitles 滤镜（两层转义）、编码器、码率估算。                                                            |
 | `src/main/export.ts`                         | 导出任务：检查输入和成片是否过期（`inspectExport`）、ffprobe、写 final.ass、编码进度和剩余时间、取消、硬件编码失败时退回软件编码、启动时恢复。 |
 | `src/renderer/src/components/ExportStep.tsx` | ⑤ 导出页：输入概况、开始/取消/重新导出、进度、过期提示、成片播放。                                                                             |
-- 未有：工作区（project.json、目录结构、下载/断点恢复）、剪辑、翻译、字幕编辑、智能体、导出、投稿——对应方案 M1–M7。
-- 仓库已 `git init` 但**还没有任何提交**（所有文件均为 untracked）。
 
-## M3 翻译（新增）
+## M3 新增（翻译）
 
-| 文件 | 功能 |
-| --- | --- |
-| `src/shared/subtitle.ts` | `Word`/`WordsFile`/`Cue`/`CuesFile`、设置与词表类型、`cueWarnings()`（超字数/超时长/过短/重叠/空译文） |
-| `src/main/subtitle/vtt.ts` | VTT → 逐词序列：去滚动重复、内联时间戳、`[Music]`/`>>`/实体处理；人工字幕按 cue 当词组 |
-| `src/main/subtitle/batch.ts` | 按 ~300 词分批（分界选句末/停顿）、对半拆、segments 覆盖校验、JSON 提取、由词编号生成 Cue |
-| `src/main/subtitle/prompt.ts` | 默认翻译 Prompt（LOL 术语）、断句限制、自定义 Prompt、按需带词表、前后各 50 词上下文 |
-| `src/main/subtitle/translate.ts` | 翻译任务：words.json → 并发翻译 → 校验重试 2 次 → 仍失败对半拆 → current.json；进度存 `subtitles/translate.state.json` 可续跑 |
-| `src/main/llm/client.ts` | OpenAI 兼容模型（Vercel AI SDK v7）、测试连接 + 工具调用检测、错误归类 |
-| `src/main/settings.ts` | `userData/settings.json`（API Key 用 safeStorage 加密）、`userData/glossary.json` |
-| `src/main/csv.ts` | 词表 CSV 导入导出 |
-| `src/main/ipc-translate.ts` | 设置 / 词表 / 翻译的 IPC |
-| `src/renderer/src/components/settings/*` | 设置页：大模型、翻译、全局词表三张卡片 |
-| `src/renderer/src/components/translate/TranslatePanel.tsx` | ③ 翻译步骤内容区，只依赖 `workspaceDir` |
-| `src/renderer/src/pages/TranslateDebugPage.tsx` | 临时入口（选文件夹），M1 合并后删除 |
-| `vitest.config.mts`、`*.test.ts` | `npm test`：VTT 解析、分批校验、CSV、翻译任务集成测试（假模型） |
+| 文件                                                       | 功能                                                                                                                          |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/subtitle.ts`                                   | `Word`/`WordsFile`/`Cue`/`CuesFile`、设置与词表类型、`cueWarnings()`（超字数/超时长/过短/重叠/空译文）                        |
+| `src/main/subtitle/vtt.ts`                                 | VTT → 逐词序列：去滚动重复、内联时间戳、`[Music]`/`>>`/实体处理；人工字幕按 cue 当词组                                        |
+| `src/main/subtitle/batch.ts`                               | 按 ~300 词分批（分界选句末/停顿）、对半拆、segments 覆盖校验、JSON 提取、由词编号生成 Cue                                     |
+| `src/main/subtitle/prompt.ts`                              | 默认翻译 Prompt（LOL 术语）、断句限制、自定义 Prompt、按需带词表、前后各 50 词上下文                                          |
+| `src/main/subtitle/translate.ts`                           | 翻译任务：words.json → 并发翻译 → 校验重试 2 次 → 仍失败对半拆 → current.json；进度存 `subtitles/translate.state.json` 可续跑 |
+| `src/main/llm/client.ts`                                   | OpenAI 兼容模型（Vercel AI SDK v7）、测试连接 + 工具调用检测、错误归类                                                        |
+| `src/main/settings.ts`                                     | 全应用唯一的 `userData/settings.json`：M1 的下载/目录设置 + M6 导出 + `llm`（API Key 用 safeStorage 加密）+ `translate`       |
+| `src/main/glossary.ts`                                     | 全局词表 `userData/glossary.json` + 工作区词表（`project.glossaryOverride`，经 `workspaces.update` 写）；助手用的查词/加词    |
+| `src/main/csv.ts`                                          | 词表 CSV 导入导出                                                                                                             |
+| `src/main/ipc-translate.ts`                                | 设置 / 词表 / 翻译的 IPC                                                                                                      |
+| `src/renderer/src/components/settings/*`                   | 设置页：大模型、翻译、全局词表三张卡片                                                                                        |
+| `src/renderer/src/components/translate/TranslatePanel.tsx` | ③ 翻译步骤内容区（工作区步骤栏里，有英文字幕后可用）                                                                          |
+| `src/renderer/src/stores/settings.ts`                      | 设置的全局缓存（App 启动时加载），设置页各卡片和字幕页共用                                                                    |
+| `vitest.config.mts`、`*.test.ts`                           | `npm test`：VTT 解析、分批校验、CSV、翻译任务集成测试（假模型）                                                               |
+
+## M5 新增（字幕助手）
+
+| 文件                                                  | 功能                                                                                                                                                                                   |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/shared/subtitle.ts`                              | 暂存区（`Changeset`/`CueChange`/`GlossaryChange`）、对话（`ChatLog`/`AgentEvent`）类型；`applyCueChanges`、`stagedView`、`proposeCueChange`（同一段多次提议合并成一条）、`diffChars`。 |
+| `src/main/agent.ts`                                   | 助手主循环（`streamText` + 工具，最多 24 步）、系统提示（选中行、播放位置附近、词表、翻译要求）、对话摘要压缩、事件推送。模型和翻译要求来自统一设置。                                  |
+| `src/main/agentTools.ts`                              | 工具：搜索/读取字幕、提议修改/拆分/合并、重新翻译、加词表。只写暂存区，不直接改字幕。                                                                                                  |
+| `src/main/agentStore.ts`                              | 暂存区 `agent/changeset.json` 和对话 `agent/chat.json`；镜像 current.json（监听 `subtitles.ts` 的 `saved`/`replaced` 事件）判断冲突；接受修改时写 current.json 并存一个 `agent` 版本。 |
+| `src/renderer/src/stores/agent.ts`                    | 助手状态镜像；发消息、接受/拒绝前先把编辑器没保存的内容存盘；接受后把新字幕 `adopt` 进编辑器（可撤销）。                                                                               |
+| `src/renderer/src/components/subtitle/AgentPanel.tsx` | ④ 字幕页右侧面板：对话、工具调用过程、待确认修改（中文 diff、拆分/合并前后对比、冲突时「保留我的 / 用助手的」、点击定位到表格行）、全部接受/拒绝。表格里有待确认修改的行左侧标绿。     |
+
+## 现状与下一步
+
+- 已有：构建/打包链路、外部程序下载与路径解析、子进程封装、类型化 IPC、TaskQueue、设置页验收界面。
+- 已有（M1）：工作区列表/新建/删除、元数据、封面、英文 VTT、原片下载、预览代理、暂停/继续、断点恢复、错误归类。
+- 已有（M2）：波形时间轴、删除区间增删改、SponsorBlock 预填、成片时长、预览成片。
+- 已有（M3）：英文字幕 → 逐词序列 → 分批 LLM 翻译（校验、重试、拆半、断点续跑），接在工作区第 ③ 步。
+- 已有（M4）：字幕校对页（手动编辑全套、轨道拖动、快捷键、校验、撤销重做、版本历史、样式和位置）。
+- 已有（M5）：字幕助手（自然语言改字幕、暂存区确认、冲突处理、词表），在第 ④ 步右侧。
+- 已有（M6）：烧录字幕 + 按剪辑区间拼接导出、硬件编码、过期检测。
+- 已有（M7）：B 站扫码登录、多账号、投稿表单与草稿、封面、biliup 上传。
+- 未有：yt-dlp 应用内更新。
+- 待清理：`src/shared/cuts.ts`（M2）和 `src/shared/timeline.ts`（M6）都实现了剪辑时间换算，可以合成一份；M4 的「先用英文字幕生成（中文留空）」现在只作为没配置大模型时的备选。

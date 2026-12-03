@@ -1,11 +1,23 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
 import { z } from 'zod'
-import { CueSchema, VersionSourceSchema } from '@shared/subtitle'
+import {
+  CueSchema,
+  VersionSourceSchema,
+  type AgentContext,
+  type AgentEvent,
+  type Changeset
+} from '@shared/subtitle'
 import { ProjectSchema } from '@shared/project'
 import { completeCut, fetchSponsorBlock, getPeaks, setCuts } from './cut'
 import { cancelExport, inspectExport, startExport } from './export'
-import { IPC, type Cut, type SettingsPatch, type UploadDraft, type WorkspaceEvent } from '@shared/types'
+import {
+  IPC,
+  type Cut,
+  type SettingsPatch,
+  type UploadDraft,
+  type WorkspaceEvent
+} from '@shared/types'
 import { listAccounts, pollLogin, removeAccount, startLogin } from './accounts'
 import { getSettings, setSettings } from './settings'
 import { createWorkspace, pauseSource, startSource } from './source'
@@ -39,6 +51,8 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 import { cancelTranslate, registerTranslateIpc } from './ipc-translate'
+import { subtitleAgent } from './agent'
+import { agentStore } from './agentStore'
 
 export function registerIpc(): void {
   // ---------- 系统 ----------
@@ -86,12 +100,14 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.removeWorkspace, async (_e, id: string) => {
     // 先停掉这个工作区的任务，等子进程退出后再移到废纸篓
     await pauseSource(id).catch(() => {})
+    subtitleAgent.stop(id)
     await cancelTranslate(id).catch(() => {})
     await cancelExport(id).catch(() => {})
     await cancelUpload(id).catch(() => {})
     const dir = await workspaces.dir(id)
     if (existsSync(dir)) await shell.trashItem(dir)
     workspaces.forget(id)
+    agentStore.forget(id)
   })
 
   // ---------- 导出 ----------
@@ -154,6 +170,27 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.cancelTask, (_e, id: string) => taskQueue.cancel(id))
 
   registerTranslateIpc()
+
+  // ---------- 字幕助手 ----------
+  ipcMain.handle(IPC.agentOpen, (_e, id: string) =>
+    agentStore.snapshot(id, subtitleAgent.isRunning(id))
+  )
+  ipcMain.handle(IPC.agentSend, (_e, id: string, text: string, ctx: AgentContext) =>
+    subtitleAgent.send(id, String(text), ctx)
+  )
+  ipcMain.handle(IPC.agentStop, (_e, id: string) => subtitleAgent.stop(id))
+  ipcMain.handle(IPC.agentClear, (_e, id: string) => subtitleAgent.clearChat(id))
+  ipcMain.handle(
+    IPC.agentDecide,
+    (_e, id: string, decision: 'accept' | 'reject', changeIds?: string[], force?: boolean) => {
+      if (subtitleAgent.isRunning(id)) throw new Error('助手还在处理，等它结束再确认')
+      return agentStore.decide(id, decision, changeIds, Boolean(force))
+    }
+  )
+  subtitleAgent.on('event', (e: AgentEvent) => broadcast(IPC.agentEvent, e))
+  agentStore.on('changeset', (e: { workspaceId: string; changeset: Changeset | null }) =>
+    broadcast(IPC.agentEvent, { ...e, type: 'changeset' } satisfies AgentEvent)
+  )
 
   // 任务变化广播给所有窗口
   taskQueue.on('update', (task) => broadcast(IPC.taskUpdate, task))

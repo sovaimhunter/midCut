@@ -7,6 +7,10 @@ import type { Cut, Project, UploadDraft } from './project'
 export type { Cut, Project, SourceInfo, SponsorBlockState, StepId, StepState } from './project'
 export type { ExportResult, UploadDraft } from './project'
 import type {
+  AgentContext,
+  AgentEvent,
+  AgentSnapshot,
+  ChatLog,
   Cue,
   GlossaryEntry,
   LlmTestResult,
@@ -15,6 +19,15 @@ import type {
   VersionInfo,
   VersionSource
 } from './subtitle'
+
+/** 接受 / 拒绝助手修改的结果 */
+export interface AgentDecideResult {
+  /** 因冲突没能接受的数量 */
+  conflicts: number
+  /** 有字幕修改被接受时：新的字幕和对应的版本（主进程已经写好盘） */
+  cues?: Cue[]
+  version?: VersionInfo
+}
 
 // ---------- 外部程序 ----------
 
@@ -385,6 +398,25 @@ export interface BiliCutApi {
     /** 停止翻译（已完成的批次保留，下次接着翻） */
     cancel(id: string): Promise<void>
   }
+  agent: {
+    /** 打开字幕页时读取暂存区和对话记录 */
+    open(id: string): Promise<AgentSnapshot>
+    /** 发一条消息；立即返回，结果通过 onEvent 推送 */
+    send(id: string, text: string, ctx: AgentContext): Promise<void>
+    stop(id: string): Promise<void>
+    clear(id: string): Promise<ChatLog>
+    /**
+     * 接受或拒绝暂存区的修改；changeIds 为空 = 全部。
+     * force：冲突时用助手的版本覆盖。调用前先把编辑器里没保存的内容存下来。
+     */
+    decide(
+      id: string,
+      decision: 'accept' | 'reject',
+      changeIds?: string[],
+      force?: boolean
+    ): Promise<AgentDecideResult>
+    onEvent(listener: (e: AgentEvent) => void): () => void
+  }
 }
 
 /** IPC 通道名，集中定义防止拼错 */
@@ -441,5 +473,11 @@ export const IPC = {
   translateStart: 'translate:start',
   translateReset: 'translate:reset',
   translateGetCues: 'translate:getCues',
-  translateCancel: 'translate:cancel'
+  translateCancel: 'translate:cancel',
+  agentOpen: 'agent:open',
+  agentSend: 'agent:send',
+  agentStop: 'agent:stop',
+  agentClear: 'agent:clear',
+  agentDecide: 'agent:decide',
+  agentEvent: 'agent:event'
 } as const

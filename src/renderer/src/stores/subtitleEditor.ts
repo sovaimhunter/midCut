@@ -42,6 +42,11 @@ export interface EditorState {
   load(wsId: string): Promise<void>
   /** 提交一次编辑；label 用于版本历史的说明（例如「修改中文」） */
   commit(next: Cue[], label: string, select?: string[]): void
+  /**
+   * 放进一份主进程已经保存好的字幕（例如接受了字幕助手的修改）：
+   * 可以撤销，但不再触发保存和快照。
+   */
+  adopt(next: Cue[], label: string, version?: VersionInfo): void
   undo(): void
   redo(): void
   restore(version: number): Promise<void>
@@ -153,6 +158,18 @@ export const useEditor = create<EditorState>((set, get) => {
       }))
       scheduleSave()
       scheduleSnapshot(label)
+    },
+
+    adopt(next, label, version) {
+      const prev = get().cues
+      set((s) => ({
+        cues: next,
+        status: 'ready',
+        undoStack: [...s.undoStack.slice(-UNDO_LIMIT + 1), { cues: prev, label }],
+        redoStack: [],
+        editing: null,
+        history: version ? [...s.history, version] : s.history
+      }))
     },
 
     undo() {

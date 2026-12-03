@@ -114,7 +114,11 @@ export function TranslatePanel({ workspaceId }: { workspaceId: string }): React.
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {busy ? (
-              <Button variant="outline" size="sm" onClick={() => window.api.translate.cancel(workspaceId)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.api.translate.cancel(workspaceId)}
+              >
                 <Square />
                 暂停
               </Button>

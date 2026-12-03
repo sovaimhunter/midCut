@@ -2,8 +2,9 @@ import { app } from 'electron'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { z } from 'zod'
-import type { GlossaryEntry } from '@shared/subtitle'
+import type { GlossaryEntry, GlossaryScope } from '@shared/subtitle'
 import { writeJsonAtomic } from './fsutil'
+import { workspaces } from './workspaces'
 
 /**
  * 词表（方案 §7.3 第 6 条、§11）。
@@ -40,19 +41,58 @@ export async function setGlossary(entries: GlossaryEntry[]): Promise<GlossaryEnt
   return cleaned
 }
 
-/** 全局词表 + 工作区词表，工作区的优先 */
-export function mergeGlossary(
-  global: GlossaryEntry[],
-  override: Record<string, string> | undefined
-): GlossaryEntry[] {
-  const map = new Map(global.map((e) => [e.en.toLowerCase(), e]))
-  for (const [en, zh] of Object.entries(override ?? {})) map.set(en.toLowerCase(), { en, zh })
-  return [...map.values()]
+export async function getProjectGlossary(workspaceId: string): Promise<GlossaryEntry[]> {
+  const project = await workspaces.get(workspaceId)
+  return Object.entries(project?.glossaryOverride ?? {}).map(([en, zh]) => ({ en, zh }))
+}
+
+/** 找出已有词条的译法（大小写不敏感） */
+export async function lookupGlossary(
+  workspaceId: string,
+  en: string,
+  scope: GlossaryScope
+): Promise<string | undefined> {
+  const list = scope === 'global' ? await getGlossary() : await getProjectGlossary(workspaceId)
+  return list.find((e) => e.en.toLowerCase() === en.toLowerCase())?.zh
+}
+
+/** 字幕助手的词表修改被接受时调用 */
+export async function addGlossaryEntry(
+  workspaceId: string,
+  entry: GlossaryEntry,
+  scope: GlossaryScope
+): Promise<void> {
+  if (scope === 'project') {
+    await workspaces.update(workspaceId, (p) => {
+      // 同一个词（不区分大小写）只留一条
+      const map = Object.fromEntries(
+        Object.entries(p.glossaryOverride ?? {}).filter(
+          ([en]) => en.toLowerCase() !== entry.en.toLowerCase()
+        )
+      )
+      map[entry.en] = entry.zh
+      p.glossaryOverride = map
+    })
+    return
+  }
+  const list = await getGlossary()
+  const rest = list.filter((e) => e.en.toLowerCase() !== entry.en.toLowerCase())
+  await setGlossary([...rest, { en: entry.en, zh: entry.zh }])
+}
+
+/** 全局 + 工作区词表，工作区优先 */
+export async function effectiveGlossary(workspaceId: string): Promise<GlossaryEntry[]> {
+  const [g, p] = await Promise.all([getGlossary(), getProjectGlossary(workspaceId)])
+  return dedupe([...g, ...p])
 }
 
 /** 同一个英文（不区分大小写）只保留最后一条 */
 export function dedupe(list: GlossaryEntry[]): GlossaryEntry[] {
   const map = new Map<string, GlossaryEntry>()
-  for (const e of list) map.set(e.en.toLowerCase(), e)
+  for (const e of list) {
+    const key = e.en.toLowerCase()
+    map.delete(key)
+    map.set(key, e)
+  }
   return [...map.values()]
 }

@@ -3,6 +3,7 @@ import { LayoutGrid, Settings } from 'lucide-react'
 import { cn } from '@renderer/lib/utils'
 import { useNav } from '@renderer/stores/nav'
 import { useSettings } from '@renderer/stores/settings'
+import { initAgentSync } from '@renderer/stores/agent'
 import { initTaskSync } from '@renderer/stores/tasks'
 import { initWorkspaceSync } from '@renderer/stores/workspaces'
 import { SettingsPage } from '@renderer/pages/SettingsPage'
@@ -20,6 +21,7 @@ function App(): React.JSX.Element {
 
   useEffect(() => initTaskSync(), [])
   useEffect(() => initWorkspaceSync(), [])
+  useEffect(() => initAgentSync(), [])
   useEffect(() => {
     void useSettings.getState().load()
   }, [])

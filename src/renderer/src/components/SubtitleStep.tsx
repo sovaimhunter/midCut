@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  Bot,
   Check,
   ChevronDown,
   ChevronUp,
@@ -18,10 +19,18 @@ import {
   Undo2
 } from 'lucide-react'
 import { STYLE_PRESETS } from '@shared/styles'
-import { ALIGN_BOTTOM, ALIGN_TOP, DEFAULT_VALIDATION, validateCues } from '@shared/subtitle'
+import {
+  ALIGN_BOTTOM,
+  ALIGN_TOP,
+  DEFAULT_VALIDATION,
+  isCueChange,
+  isOpen,
+  validateCues
+} from '@shared/subtitle'
 import type { Project } from '@shared/types'
 import { Button } from '@renderer/components/ui/button'
 import { Dialog } from '@renderer/components/ui/dialog'
+import { AgentPanel } from '@renderer/components/subtitle/AgentPanel'
 import { CueTable } from '@renderer/components/subtitle/CueTable'
 import { CueTrack } from '@renderer/components/subtitle/CueTrack'
 import { FindReplace } from '@renderer/components/subtitle/FindReplace'
@@ -40,6 +49,7 @@ import {
   splitSelected
 } from '@renderer/lib/subtitleActions'
 import { cn } from '@renderer/lib/utils'
+import { useAgent } from '@renderer/stores/agent'
 import { player } from '@renderer/stores/player'
 import { useEditor } from '@renderer/stores/subtitleEditor'
 import { useSettings } from '@renderer/stores/settings'
@@ -145,6 +155,8 @@ export function SubtitleStep({ project }: { project: Project }): React.JSX.Eleme
   const [historyOpen, setHistoryOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [showAgent, setShowAgent] = useState(true)
+  const changeset = useAgent((s) => s.changeset)
   const reviewed = project.steps.subtitle.status === 'done'
 
   useEffect(() => {
@@ -154,6 +166,23 @@ export function SubtitleStep({ project }: { project: Project }): React.JSX.Eleme
       player.pause()
     }
   }, [project.id])
+
+  // 有字幕以后才能用字幕助手
+  const ready = status === 'ready'
+  useEffect(() => {
+    if (!ready) return
+    void useAgent.getState().open(project.id)
+    return () => useAgent.getState().close()
+  }, [ready, project.id])
+
+  /** 字幕助手有待确认修改的行（表格里标出来） */
+  const pending = useMemo(() => {
+    const ids = new Set<string>()
+    for (const c of changeset?.changes ?? []) {
+      if (isCueChange(c) && isOpen(c)) c.before.forEach((b) => ids.add(b.id))
+    }
+    return ids
+  }, [changeset])
 
   // 提示几秒后自动消失
   useEffect(() => {
@@ -390,6 +419,20 @@ export function SubtitleStep({ project }: { project: Project }): React.JSX.Eleme
             版本历史
           </Button>
           <Button
+            variant={showAgent ? 'secondary' : 'ghost'}
+            size="sm"
+            onClick={() => setShowAgent((v) => !v)}
+            title="用自然语言让助手改字幕"
+          >
+            <Bot />
+            字幕助手
+            {pending.size > 0 && (
+              <span className="rounded-full bg-emerald-500 px-1.5 text-[10px] leading-4 text-white">
+                {changeset?.changes.filter(isOpen).length}
+              </span>
+            )}
+          </Button>
+          <Button
             size="sm"
             variant={reviewed ? 'outline' : 'default'}
             onClick={async () => {
@@ -457,12 +500,13 @@ export function SubtitleStep({ project }: { project: Project }): React.JSX.Eleme
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           {finding && <FindReplace onClose={() => setFinding(false)} onHits={onHits} />}
-          <CueTable issues={issues} hits={hits} maxChars={maxChars} />
+          <CueTable issues={issues} hits={hits} pending={pending} maxChars={maxChars} />
           <div className="shrink-0 border-t px-3 py-1 text-xs text-muted-foreground">
             共 {cues.length} 行{selectedCount > 1 && ` · 已选 ${selectedCount} 行`}
             {' · '}双击单元格编辑，↑↓ 切换，空格播放
           </div>
         </div>
+        {showAgent && <AgentPanel />}
       </div>
 
       {/* 字幕块轨道 */}

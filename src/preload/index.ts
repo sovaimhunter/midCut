@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { IPC, type BiliCutApi, type TaskInfo, type WorkspaceEvent } from '@shared/types'
+import type { AgentEvent } from '@shared/subtitle'
 
 /** 订阅主进程推送，返回取消订阅函数 */
 function subscribe<T>(channel: string, listener: (payload: T) => void): () => void {
@@ -86,6 +87,15 @@ const api: BiliCutApi = {
     reset: (id) => ipcRenderer.invoke(IPC.translateReset, id),
     getCues: (id) => ipcRenderer.invoke(IPC.translateGetCues, id),
     cancel: (id) => ipcRenderer.invoke(IPC.translateCancel, id)
+  },
+  agent: {
+    open: (id) => ipcRenderer.invoke(IPC.agentOpen, id),
+    send: (id, text, ctx) => ipcRenderer.invoke(IPC.agentSend, id, text, ctx),
+    stop: (id) => ipcRenderer.invoke(IPC.agentStop, id),
+    clear: (id) => ipcRenderer.invoke(IPC.agentClear, id),
+    decide: (id, decision, changeIds, force) =>
+      ipcRenderer.invoke(IPC.agentDecide, id, decision, changeIds, force),
+    onEvent: (listener) => subscribe<AgentEvent>(IPC.agentEvent, listener)
   }
 }
 

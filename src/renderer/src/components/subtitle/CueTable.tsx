@@ -144,6 +144,8 @@ interface RowProps {
   playing: boolean
   hit: boolean
   issues?: CueIssue[]
+  /** 字幕助手对这一行有待确认的修改 */
+  pending: boolean
   editing: EditField | null
   maxChars: number
 }
@@ -155,6 +157,7 @@ const Row = memo(function Row({
   playing,
   hit,
   issues,
+  pending,
   editing,
   maxChars
 }: RowProps): React.JSX.Element {
@@ -179,8 +182,10 @@ const Row = memo(function Row({
         GRID,
         'items-start border-b px-1 text-sm',
         selected ? 'bg-sky-500/15' : playing ? 'bg-accent' : hit ? 'bg-yellow-400/10' : '',
-        issues && !selected && 'bg-amber-400/10'
+        issues && !selected && 'bg-amber-400/10',
+        pending && 'shadow-[inset_3px_0_0_var(--color-emerald-500)]'
       )}
+      title={pending ? '字幕助手对这一行有待确认的修改（见右侧）' : undefined}
       style={{ minHeight: ROW_H }}
     >
       <div className="flex items-center gap-0.5 py-2 pl-1 text-xs text-muted-foreground tabular-nums">
@@ -243,11 +248,14 @@ const Row = memo(function Row({
 export function CueTable({
   issues,
   hits,
+  pending,
   maxChars
 }: {
   issues: Map<string, CueIssue[]>
   /** 查找命中的行 */
   hits: Set<string>
+  /** 字幕助手有待确认修改的行 */
+  pending: Set<string>
   maxChars: number
 }): React.JSX.Element {
   const cues = useEditor((s) => s.cues)
@@ -315,6 +323,7 @@ export function CueTable({
                   playing={v.index === playingIdx}
                   hit={hits.has(cue.id)}
                   issues={issues.get(cue.id)}
+                  pending={pending.has(cue.id)}
                   editing={editing?.id === cue.id ? editing.field : null}
                   maxChars={maxChars}
                 />

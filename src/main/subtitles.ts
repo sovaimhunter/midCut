@@ -11,6 +11,7 @@
  * 手动编辑的撤销 / 重做在渲染进程按单次操作做；连续的编辑由渲染进程合并成
  * 「停止编辑 3 秒后存一次」的快照，这里只负责落盘。
  */
+import { EventEmitter } from 'events'
 import { existsSync } from 'fs'
 import { readFile } from 'fs/promises'
 import { WS_FILES, type Project } from '@shared/types'
@@ -26,10 +27,18 @@ import {
   type HistoryIndex,
   type SubtitleBundle,
   type VersionInfo,
-  type VersionSource
+  type VersionSource,
+  type Word
 } from '@shared/subtitle'
 import { writeJsonAtomic } from './fsutil'
 import { workspaces } from './workspaces'
+
+/**
+ * current.json 每次写入后发出：
+ * - 'saved' (id, cues)：编辑保存（字幕助手据此判断暂存区的修改是否和手动编辑冲突）
+ * - 'replaced' (id)：整份字幕被替换（重新翻译、从英文字幕生成），暂存区作废
+ */
+export const subtitleEvents = new EventEmitter()
 
 const HISTORY_INDEX = 'subtitles/history/index.json'
 const versionPath = (v: number): string => `subtitles/history/${versionLabel(v)}.json`
@@ -57,7 +66,7 @@ async function readJson<T>(id: string, rel: string, parse: (raw: unknown) => T):
   }
 }
 
-async function readHistory(id: string): Promise<HistoryIndex> {
+export async function readHistory(id: string): Promise<HistoryIndex> {
   return (
     (await readJson(id, HISTORY_INDEX, (r) => HistoryIndexSchema.parse(r))) ?? {
       versions: [],
@@ -83,11 +92,22 @@ export async function loadSubtitles(id: string): Promise<SubtitleBundle> {
   return { cues: sorted, words, history: history.versions, hasVtt: existsSync(vtt) }
 }
 
+/** 读 current.json；还没有字幕时返回 null */
+export function readCues(id: string): Promise<Cue[] | null> {
+  return readJson(id, WS_FILES.cues, (r) => sortCues(parseCuesFile(r)))
+}
+
+/** 读 words.json；没有时返回空数组 */
+export async function readWords(id: string): Promise<Word[]> {
+  return (await readJson(id, WS_FILES.words, parseWordsFile)) ?? []
+}
+
 /** 写 current.json；成片因此过期 */
 export function saveSubtitles(id: string, cues: Cue[]): Promise<void> {
   return serial(id, async () => {
     await writeJsonAtomic(await workspaces.file(id, WS_FILES.cues), { version: 1, cues })
     await workspaces.update(id, markSubtitleChanged)
+    subtitleEvents.emit('saved', id, cues)
   })
 }
 
@@ -144,23 +164,25 @@ export async function setSubtitleStyle(id: string, style: Project['style']): Pro
   })
 }
 
-// ---------- 临时：没有翻译时，直接用英文字幕生成字幕行 ----------
+// ---------- 备选：不翻译，直接用英文字幕生成字幕行 ----------
 
 /**
- * M3（翻译）完成之前的过渡方案：把 YouTube 的 VTT 按 cue 粒度转成字幕行，中文留空。
- * 只做最基本的滚动去重；逐词序列与断句由 M3 的 SubtitlePipeline 负责。
+ * 没配置大模型、或者想自己逐条翻译时用：把 YouTube 的 VTT 按 cue 粒度转成字幕行，中文留空。
+ * 只做最基本的滚动去重；正式的逐词序列与断句见 subtitle/translate.ts（③ 翻译）。
  */
 export async function importFromVtt(id: string): Promise<void> {
   const path = await workspaces.file(id, WS_FILES.subs)
   const cues = parseVttCues(await readFile(path, 'utf8'))
   await saveSubtitles(id, cues)
   await saveSnapshot(id, cues, '从英文字幕生成', 'init')
+  subtitleEvents.emit('replaced', id)
 }
 
 /** 创建一份空字幕，完全手动打轴 */
 export async function createEmpty(id: string): Promise<void> {
   await saveSubtitles(id, [])
   await saveSnapshot(id, [], '空白字幕', 'init')
+  subtitleEvents.emit('replaced', id)
 }
 
 function parseVttTime(s: string): number {

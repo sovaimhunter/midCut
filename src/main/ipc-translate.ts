@@ -5,7 +5,7 @@ import type { GlossaryEntry } from '@shared/subtitle'
 import { glossaryFromCsv, glossaryToCsv } from './csv'
 import { getGlossary, setGlossary } from './glossary'
 import { testLlm } from './llm/client'
-import { saveSnapshot } from './subtitles'
+import { saveSnapshot, subtitleEvents } from './subtitles'
 import { getOverview, loadCues, resetTranslation, runTranslate } from './subtitle/translate'
 import { taskQueue, type TaskContext } from './tasks'
 import { workspaces } from './workspaces'
@@ -97,6 +97,7 @@ async function runTranslateTask(id: string, ctx: TaskContext): Promise<void> {
   // 翻译完成：存一个版本快照（重新翻译时，之前的字幕还能从版本历史找回）
   const cues = (await loadCues(dir)) ?? []
   await saveSnapshot(id, cues, hadCues ? '重新翻译' : '初始翻译', 'init')
+  subtitleEvents.emit('replaced', id)
   await workspaces.update(id, (p) => {
     p.steps.translate = { status: 'done', progress: 1, message: `共 ${cues.length} 条字幕` }
     p.steps.subtitle = { status: 'idle', message: '待校对' }
