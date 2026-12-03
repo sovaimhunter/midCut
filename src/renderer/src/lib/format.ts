@@ -1,4 +1,4 @@
-import type { Project } from '@shared/types'
+import type { Project, StepId, StepState } from '@shared/types'
 
 /** 秒 → 24:31 或 1:02:03 */
 export function formatDuration(sec: number): string {
@@ -50,34 +50,76 @@ export function resolutionLabel(p: Project): string | undefined {
 
 export type Tone = 'muted' | 'busy' | 'ok' | 'warn' | 'error'
 
-/** 首页卡片上的一句话状态 */
-export function projectStatus(p: Project): { text: string; tone: Tone; progress?: number } {
-  if (p.bvid) return { text: `已投稿 ${p.bvid}`, tone: 'ok' }
-  const s = p.steps.source
-  switch (s.status) {
-    case 'queued':
-      return { text: '等待下载', tone: 'busy', progress: s.progress }
-    case 'running':
-      return {
-        text: `${s.message?.startsWith('正在生成预览') ? '生成预览' : '下载中'} ${Math.round((s.progress ?? 0) * 100)}%`,
-        tone: 'busy',
-        progress: s.progress
-      }
-    case 'paused':
-      return {
-        text: `已暂停 ${Math.round((s.progress ?? 0) * 100)}%`,
-        tone: 'warn',
-        progress: s.progress
-      }
-    case 'error':
-      return { text: s.error?.message ?? '下载失败', tone: 'error' }
-    case 'done': {
-      if (p.steps.export.status === 'stale') return { text: '成片需要重新导出', tone: 'warn' }
-      if (p.steps.subtitle.status === 'done') return { text: '字幕已校对', tone: 'ok' }
-      if (p.steps.subtitle.message) return { text: '字幕校对中', tone: 'busy' }
-      return { text: '素材已就绪', tone: 'ok' }
-    }
-    default:
-      return { text: '未开始', tone: 'muted' }
+export interface ProjectStatus {
+  text: string
+  tone: Tone
+  progress?: number
+  active?: boolean
+}
+
+const STEP_LABEL: Record<StepId, string> = {
+  source: '素材',
+  cut: '剪辑',
+  translate: '翻译',
+  subtitle: '字幕',
+  export: '导出',
+  upload: '投稿'
+}
+
+const REVERSE_STEPS: StepId[] = ['upload', 'export', 'subtitle', 'translate', 'cut', 'source']
+
+function findStep(
+  p: Project,
+  statuses: StepState['status'][]
+): { id: StepId; state: StepState } | undefined {
+  const id = REVERSE_STEPS.find((stepId) => statuses.includes(p.steps[stepId].status))
+  return id ? { id, state: p.steps[id] } : undefined
+}
+
+function activeStepStatus(id: StepId, state: StepState): ProjectStatus {
+  const label = STEP_LABEL[id]
+  const detail = state.message && state.message !== '排队中' ? state.message : undefined
+  return {
+    text: detail ? `${label} · ${detail}` : `${label}等待中`,
+    tone: 'busy',
+    progress: state.progress,
+    active: true
   }
+}
+
+/** 首页卡片上的一句话状态 */
+export function projectStatus(p: Project): ProjectStatus {
+  if (p.bvid) return { text: `已投稿 ${p.bvid}`, tone: 'ok' }
+
+  const active = findStep(p, ['running', 'queued'])
+  if (active) return activeStepStatus(active.id, active.state)
+
+  const failed = findStep(p, ['error'])
+  if (failed)
+    return {
+      text: failed.state.error?.message ?? `${STEP_LABEL[failed.id]}失败`,
+      tone: 'error'
+    }
+
+  const paused = findStep(p, ['paused'])
+  if (paused)
+    return {
+      text: `${STEP_LABEL[paused.id]}已暂停`,
+      tone: 'warn',
+      progress: paused.state.progress
+    }
+
+  if (p.steps.upload.status === 'done') return { text: '已投稿', tone: 'ok' }
+  if (p.steps.export.status === 'stale') return { text: '成片需要重新导出', tone: 'warn' }
+  if (p.steps.export.status === 'done') return { text: '成片已导出', tone: 'ok' }
+  if (p.steps.subtitle.status === 'done') return { text: '字幕已校对', tone: 'ok' }
+  if (p.steps.subtitle.message)
+    return {
+      text: p.steps.subtitle.message === '待校对' ? '字幕待校对' : '字幕校对中',
+      tone: 'busy'
+    }
+  if (p.steps.translate.status === 'done') return { text: '翻译已完成', tone: 'ok' }
+  if (p.steps.cut.status === 'done') return { text: '剪辑已确认', tone: 'ok' }
+  if (p.steps.source.status === 'done') return { text: '素材已就绪', tone: 'ok' }
+  return { text: '未开始', tone: 'muted' }
 }
