@@ -2,9 +2,9 @@
  * 主进程、preload、渲染进程共用的类型。
  * 这里只放类型和常量，不能引用 Node 或 DOM 的 API。
  */
-import type { Project } from './project'
+import type { Cut, Project } from './project'
 
-export type { Project, StepId, StepState, SourceInfo } from './project'
+export type { Cut, Project, SourceInfo, SponsorBlockState, StepId, StepState } from './project'
 
 // ---------- 外部程序 ----------
 
@@ -103,7 +103,9 @@ export const WS_FILES = {
   video: 'source/video.mkv',
   preview: 'source/preview.mp4',
   subs: 'source/subs.en.vtt',
-  cover: 'source/cover.jpg'
+  cover: 'source/cover.jpg',
+  /** 波形峰值（由预览代理的音轨算出来，剪辑页时间轴用） */
+  peaks: 'source/peaks.json'
 } as const
 
 /** 渲染进程访问工作区文件用的自定义协议（见 main/media.ts） */
@@ -112,6 +114,25 @@ export const MEDIA_SCHEME = 'bilicut-media'
 export function mediaUrl(workspaceId: string, relPath: string, version?: string | number): string {
   const base = `${MEDIA_SCHEME}://local/${encodeURIComponent(workspaceId)}/${relPath}`
   return version === undefined ? base : `${base}?v=${encodeURIComponent(String(version))}`
+}
+
+// ---------- 剪辑 ----------
+
+/** 波形峰值：每秒 rate 个点，每个点是该时间段内音量绝对值的最大值（0–1） */
+export interface Peaks {
+  rate: number
+  /** 音轨实际时长（秒） */
+  duration: number
+  data: number[]
+}
+
+export type GetPeaksResult = { ok: true; peaks: Peaks } | { ok: false; error: AppError }
+
+export interface SponsorBlockResult {
+  /** 更新后的工作区 */
+  project: Project
+  /** 这次新加进来的区间数 */
+  added: number
 }
 
 // ---------- 暴露给渲染进程的 API ----------
@@ -144,6 +165,19 @@ export interface BiliCutApi {
     openFolder(id: string): Promise<void>
     onUpdate(listener: (e: WorkspaceEvent) => void): () => void
   }
+  cut: {
+    /** 读取（没有就现算）波形峰值 */
+    getPeaks(id: string): Promise<GetPeaksResult>
+    /** 保存删除区间（主进程会再整理一遍），返回整理后的结果 */
+    setCuts(id: string, cuts: Cut[]): Promise<Cut[]>
+    /**
+     * 查询 SponsorBlock 并把广告段加进删除区间。
+     * 已有的 SponsorBlock 区间会先移除再按最新结果加回来；手动区间不动。
+     */
+    fetchSponsorBlock(id: string): Promise<SponsorBlockResult>
+    /** 确认剪辑（可以一个区间都没有 = 不剪） */
+    complete(id: string): Promise<void>
+  }
   tasks: {
     list(): Promise<TaskInfo[]>
     cancel(id: string): Promise<void>
@@ -170,5 +204,9 @@ export const IPC = {
   pauseSource: 'workspaces:pauseSource',
   removeWorkspace: 'workspaces:remove',
   openWorkspaceFolder: 'workspaces:openFolder',
-  workspaceUpdate: 'workspaces:update'
+  workspaceUpdate: 'workspaces:update',
+  getPeaks: 'cut:getPeaks',
+  setCuts: 'cut:setCuts',
+  fetchSponsorBlock: 'cut:fetchSponsorBlock',
+  completeCut: 'cut:complete'
 } as const
